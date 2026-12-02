@@ -111,7 +111,17 @@ const base=[{id:1,type:'Warehouse',name:'North Uttara Warehouse',loc:'Uttara, Dh
   sampleSpace(8, 'Container Storage', 'Tongi Container Depot', 'Tongi, Gazipur', 6.4, 12500, 10,
     'Lockable 20-foot containers for dry stock and equipment, with scheduled truck access.'),
   sampleSpace(9, 'Fulfilment Hub', 'Airport Order Fulfilment Hub', 'Airport Road, Dhaka', 4.6, 58, 2200,
-    'Flexible space with packing benches and a dispatch area for ecommerce orders.')
+    'Flexible space with packing benches and a dispatch area for ecommerce orders.'),
+  {
+    ...sampleSpace(10, 'Parking', 'Sector 7 Visitor Parking', 'Sector 7, Uttara, Dhaka', 1.8, 60, 4,
+      'Covered apartment visitor parking for cars and SUVs. Show your booking pass at Gate A.'),
+    unit: 'space / hour', hourly: { opens: 8, closes: 22, reserve: 1, vehicle: 'Car or SUV' }
+  },
+  {
+    ...sampleSpace(11, 'Loading Bay', 'Tongi Garments Loading Dock', 'Tongi, Gazipur', 6.1, 850, 3,
+      'Scheduled loading for commercial trucks. Check in at the security gate before driving to the dock.'),
+    unit: 'bay / hour', hourly: { opens: 7, closes: 20, reserve: 1, vehicle: 'Commercial truck' }
+  }
 ];
 const CONFIRMED = 'Confirmed (demo)';
 const COMPLETED = 'Completed';
@@ -165,6 +175,7 @@ const sampleIncoming = [
 
 // Approximate positions for the fictional inventory around Uttara and Tongi.
 const demoCoordinates = {
+  10: [23.8768, 90.3973], 11: [23.8987, 90.4092],
   1: [23.8813, 90.3956], 2: [23.8756, 90.3826], 3: [23.8663, 90.4074],
   4: [23.8903, 90.3900], 5: [23.8776, 90.3845], 6: [23.8801, 90.4056],
   7: [23.8739, 90.3680], 8: [23.9022, 90.4126], 9: [23.8570, 90.4054],
@@ -262,6 +273,7 @@ function demo() {
         <p class="muted">Compare nearby spaces by type, price and distance. Open a listing, save it or try checkout.</p>
       </div></div>
       <button class="cta" onclick="searchCategory('All')">Browse spaces ${I('right')}</button>
+      <div class="journey-links"><button class="link" onclick="findHourlyParking()">Find hourly parking</button></div>
     </article>
     <article class="card pad journey">
       <div class="row"><span class="tileicon">${I('calendar')}</span><div class="grow">
@@ -281,14 +293,27 @@ function demo() {
         <p class="muted">Publish a space, edit its listing and review incoming reservations and completed earnings.</p>
       </div></div>
       <button class="cta" onclick="go('host')">Open host dashboard ${I('right')}</button>
-      <div class="journey-links"><button class="link" onclick="go('add')">List a space</button></div>
+      <div class="journey-links">
+        <button class="link" onclick="go('add')">List a space</button>
+        <button class="link" onclick="go('operations')">Try facility operations</button>
+      </div>
     </article>`;
+}
+
+function findHourlyParking() {
+  state.hourlyOnly = true;
+  state.category = 'Parking';
+  state.query = '';
+  state.map = false;
+  state.mapSelection = null;
+  go('results');
 }
 
 function filteredSpaces() {
   const query = state.query.toLowerCase();
   const matches = all().filter(listing =>
     (state.category === 'All' || listing.type === state.category) &&
+    (!state.hourlyOnly || listing.hourly) &&
     `${listing.name} ${listing.loc} ${listing.type}`.toLowerCase().includes(query)
   );
   if (state.sort === 'Nearest') sortedByDistance(matches);
@@ -299,7 +324,7 @@ function filteredSpaces() {
 function categoryChips() {
   return `<div class="chips" aria-label="Space types">${['All', ...spaceTypes].map(type =>
     `<button class="chip ${state.category === type ? 'selected' : ''}" aria-pressed="${state.category === type}" onclick="state.category='${type}';render()">${type}</button>`
-  ).join('')}</div>`;
+  ).join('')}${state.hourlyOnly ? '<button class="chip selected" onclick="state.hourlyOnly=false;render()">Hourly only ×</button>' : ''}</div>`;
 }
 
 function results() {
@@ -366,6 +391,7 @@ function mapResults(matches) {
 }
 
 function openMap() {
+  state.hourlyOnly = false;
   state.category = 'All';
   state.query = '';
   state.map = true;
@@ -511,7 +537,97 @@ function stepMap(offset) {
   const listing = mapListings[index + offset];
   if (listing) selectMapSpace(listing.id, true);
 }
-function details(){const d=find(state.selected);let features=d.type==='Warehouse'?[['size',d.capacity.toLocaleString(),'sq ft'],['height','22 ft','Height'],['bolt','3 Phase','Power'],['shield','24/7','Security']]:[['size',d.capacity.toLocaleString(),capacityUnit(d.type,d.capacity)],['clock','24/7','Access'],['shield','CCTV','Security'],['truck','Easy','Access']];return `${head(true,`<div class="row"><button class="circle ${state.saved.includes(d.id)?'hearted':''}" onclick="save(${d.id})" aria-label="Save" aria-pressed="${state.saved.includes(d.id)}">${I('heart')}</button><button class="circle" onclick="shareSpace()" aria-label="Share">${I('share')}</button></div>`)}<div class="gallery"><img class="detail-photo" src="${A[d.img]}" alt="${esc(d.name)}"><button class="gallery-count" onclick="gallery()">1 / ${d.type==='Warehouse'?2:1}</button></div><span class="tag">${d.type}</span><h1 class="detail-title">${esc(d.name)}</h1><div class="locline" style="font-size:13px">${I('pin')}${esc(d.loc)}${distanceLabel(d)}</div><div class="features">${features.map(x=>`<div class="feature">${I(x[0])}<strong>${x[1]}</strong><span>${x[2]}</span></div>`).join('')}</div><h2>About this space</h2><p class="detailcopy">${esc(d.desc)}</p><section class="section"><h2>Facilities</h2><div class="chips">${['24/7 Security','CCTV','Truck Access','Power Backup'].map(x=>`<span class="chip">${x}</span>`).join('')}</div></section><section class="section"><h2>Monthly rate</h2><h1 style="margin:9px 0">${fmt(d.rate)} <span style="font-size:15px;letter-spacing:0">/ ${d.unit}</span></h1><p class="small muted">Choose your required capacity and duration at checkout.</p></section><div class="bottom-action"><div><strong style="font-size:21px">${fmt(d.rate)}</strong><div class="tiny muted">/ ${d.unit}</div></div><button class="cta" onclick="beginBooking()">Book This Space ${I('right')}</button></div>`}
+function details(){const d=find(state.selected);let features=d.type==='Warehouse'?[['size',d.capacity.toLocaleString(),'sq ft'],['height','22 ft','Height'],['bolt','3 Phase','Power'],['shield','24/7','Security']]:[['size',d.capacity.toLocaleString(),capacityUnit(d.type,d.capacity)],['clock','24/7','Access'],['shield','CCTV','Security'],['truck','Easy','Access']];return `${head(true,`<div class="row"><button class="circle ${state.saved.includes(d.id)?'hearted':''}" onclick="save(${d.id})" aria-label="Save" aria-pressed="${state.saved.includes(d.id)}">${I('heart')}</button><button class="circle" onclick="shareSpace()" aria-label="Share">${I('share')}</button></div>`)}<div class="gallery"><img class="detail-photo" src="${A[d.img]}" alt="${esc(d.name)}"><button class="gallery-count" onclick="gallery()">1 / ${d.type==='Warehouse'?2:1}</button></div><span class="tag">${d.type}</span><h1 class="detail-title">${esc(d.name)}</h1><div class="locline" style="font-size:13px">${I('pin')}${esc(d.loc)}${distanceLabel(d)}</div><div class="features">${features.map(x=>`<div class="feature">${I(x[0])}<strong>${x[1]}</strong><span>${x[2]}</span></div>`).join('')}</div><h2>About this space</h2><p class="detailcopy">${esc(d.desc)}</p><section class="section"><h2>Facilities</h2><div class="chips">${['24/7 Security','CCTV','Truck Access','Power Backup'].map(x=>`<span class="chip">${x}</span>`).join('')}</div></section><section class="section"><h2>${d.hourly ? 'Hourly rate' : 'Monthly rate'}</h2><h1 style="margin:9px 0">${fmt(d.rate)} <span style="font-size:15px;letter-spacing:0">/ ${d.unit}</span></h1><p class="small muted">${d.hourly ? `${formatHour(d.hourly.opens)}–${formatHour(d.hourly.closes)} Dhaka time · ${esc(d.hourly.vehicle)}` : 'Choose your required capacity and duration at checkout.'}</p></section><div class="bottom-action"><div><strong style="font-size:21px">${fmt(d.rate)}</strong><div class="tiny muted">/ ${d.unit}</div></div><button class="cta" onclick="beginBooking()">Book This Space ${I('right')}</button></div>`}
+const hourMs = 60 * 60 * 1000;
+const dhakaTime = (timestamp = Date.now()) => new Date(timestamp + 6 * hourMs).toISOString().slice(0, 16);
+const formatHour = hour => `${String(hour).padStart(2, '0')}:00`;
+const bookingStart = (date, time) => Date.parse(`${date}T${time}:00+06:00`);
+const bookingDuration = booking => booking.hours ? `${booking.hours} hr · ${booking.time}` : `${booking.months} month(s)`;
+
+function hourlySpaces() {
+  return all().filter(listing => listing.hourly && (listing.id === 10 || listing.id === 11 || state.own.some(item => item.id === listing.id)));
+}
+
+function hourlySlots(listing) {
+  const { opens, closes, reserve } = listing.hourly;
+  const slots = [];
+  const existing = state.bookings.filter(booking => booking.id === listing.id && booking.hours && booking.status === CONFIRMED);
+  for (let hour = opens; hour + state.hours <= closes; hour++) {
+    const time = formatHour(hour);
+    const start = bookingStart(state.start, time);
+    if (!Number.isFinite(start) || start < Date.now()) continue;
+    let available = listing.capacity - reserve;
+    for (let offset = 0; offset < state.hours; offset++) {
+      const slotStart = start + offset * hourMs;
+      const used = existing.filter(booking => {
+        const otherStart = bookingStart(booking.start, booking.time);
+        return otherStart < slotStart + hourMs && otherStart + booking.hours * hourMs > slotStart;
+      }).reduce((sum, booking) => sum + booking.qty, 0);
+      available = Math.min(available, listing.capacity - reserve - used);
+    }
+    slots.push({ time, available: Math.max(0, available) });
+  }
+  return slots;
+}
+
+function hourlySlotOptions(listing) {
+  const slots = hourlySlots(listing);
+  if (!slots.some(slot => slot.time === state.time && slot.available >= state.qty)) state.time = '';
+  return `<option value="">Choose a start time</option>` + slots.map(slot => `
+    <option value="${slot.time}" ${slot.time === state.time ? 'selected' : ''} ${slot.available < state.qty ? 'disabled' : ''}>
+      ${slot.time} · ${slot.available ? slot.available + ' available' : 'full'}
+    </option>`).join('');
+}
+
+function hourlyBookingFields(listing) {
+  return `<label class="fieldlabel" for="booking-start">Date (Dhaka time)</label>
+    <input class="field" id="booking-start" type="date" min="${dhakaTime().slice(0, 10)}" value="${esc(state.start)}" onchange="updateHourlyBooking('start', this.value)">
+    <div class="grid2">
+      <div><label class="fieldlabel" for="booking-hours">Hours</label>
+        <input class="field" id="booking-hours" type="number" min="1" max="12" value="${state.hours}" onchange="setHourlyNumber('hours', this, 12)"></div>
+      <div><label class="fieldlabel" for="booking-qty">Capacity (${capacityUnit(listing.type, 2)})</label>
+        <input class="field" id="booking-qty" type="number" min="1" max="${listing.capacity - listing.hourly.reserve}" value="${state.qty}" onchange="setHourlyNumber('qty', this, ${listing.capacity - listing.hourly.reserve})"></div>
+    </div>
+    <label class="fieldlabel" for="booking-hour-slot">Start time</label>
+    <select class="field" id="booking-hour-slot" onchange="state.time=this.value">${hourlySlotOptions(listing)}</select>
+    <div class="journey-links"><button class="link" onclick="suggestHourlySlot()">Find next available slot</button></div>
+    <label class="fieldlabel" for="booking-plate">Vehicle registration</label>
+    <input class="field" id="booking-plate" maxlength="32" value="${esc(state.plate)}" placeholder="e.g. DHAKA METRO 12-3456" oninput="state.plate=this.value">
+    <p class="small muted" style="margin-top:9px">${esc(listing.hourly.vehicle)} · Show the booking pass at the gate.</p>`;
+}
+
+function setHourlyNumber(key, input, max) {
+  const value = Math.max(1, Math.min(max, Math.floor(Number(input.value) || 1)));
+  input.value = value;
+  updateHourlyBooking(key, value);
+}
+
+function updateHourlyBooking(key, value) {
+  state[key] = value;
+  const listing = find(state.selected);
+  document.getElementById('booking-hour-slot').innerHTML = hourlySlotOptions(listing);
+  document.getElementById('booking-price').innerHTML = bookingPrice(listing);
+  document.getElementById('booking-pay').textContent = payLabel(listing);
+}
+
+function suggestHourlySlot() {
+  const listing = find(state.selected);
+  const original = state.start;
+  const base = Math.max(Date.now(), Date.parse(`${original}T00:00:00+06:00`) || 0);
+  for (let day = 0; day < 7; day++) {
+    state.start = dhakaTime(base + day * 24 * hourMs).slice(0, 10);
+    const slot = hourlySlots(listing).find(option => option.available >= state.qty);
+    if (slot) {
+      state.time = slot.time;
+      render();
+      showToast(`Next available: ${state.start} at ${slot.time}`);
+      return;
+    }
+  }
+  state.start = original;
+  showToast('No slot found in the next seven days for this request');
+}
+
 function checkout() {
   const listing = find(state.selected);
   return `${head(true)}
@@ -530,6 +646,7 @@ function checkout() {
     <section class="section">
       <h2>Booking Details</h2>
       <div class="card pad" style="margin-top:10px">
+        ${listing.hourly ? hourlyBookingFields(listing) : `
         <label class="fieldlabel" for="booking-start">Start date</label>
         <input class="field" id="booking-start" type="date" value="${state.start}" onchange="state.start=this.value">
         <div class="grid2">
@@ -541,7 +658,7 @@ function checkout() {
             <label class="fieldlabel" for="booking-qty">Capacity to reserve (${capacityUnit(listing.type, 2)})</label>
             <input class="field" id="booking-qty" type="number" min="1" max="${listing.capacity}" value="${state.qty}" oninput="setBooking('qty',this.value)" onchange="this.value=state.qty">
           </div>
-        </div>
+        </div>`}
       </div>
     </section>
     <section class="section">
@@ -568,14 +685,18 @@ function capacityUnit(type, quantity) {
   return unit === 'sq ft' || quantity === 1 ? unit : unit + 's';
 }
 
+function bookingSubtotal(listing) {
+  return listing.rate * state.qty * (listing.hourly ? state.hours : state.months);
+}
+
 function payLabel(listing) {
-  return `Pay ${fmt(bookingTotal(listing.rate * state.qty * state.months))} (demo)`;
+  return `Pay ${fmt(bookingTotal(bookingSubtotal(listing)))} (demo)`;
 }
 
 function bookingPrice(listing) {
-  const subtotal = listing.rate * state.qty * state.months;
+  const subtotal = bookingSubtotal(listing);
   const total = bookingTotal(subtotal);
-  return `<div class="amountrow"><span>${fmt(listing.rate)} × ${state.qty.toLocaleString()} × ${state.months} month(s)</span><b>${fmt(subtotal)}</b></div>
+  return `<div class="amountrow"><span>${fmt(listing.rate)} × ${state.qty.toLocaleString()} × ${listing.hourly ? state.hours + ' hr' : state.months + ' month(s)'}</span><b>${fmt(subtotal)}</b></div>
     <div class="amountrow"><span>Service fee (2%)</span><b>${fmt(total - subtotal)}</b></div>
     <div class="amountrow total"><span>Total Payable</span><span>${fmt(total)}</span></div>`;
 }
@@ -593,13 +714,13 @@ function bookings() {
         <div class="grow">
           ${statusPill(booking.status)}
           <h3 class="booking-meta">${esc(listing.name)}</h3>
-          <p class="small muted">${esc(booking.start)} · ${booking.months} month(s)</p>
+          <p class="small muted">${esc(booking.start)} · ${esc(bookingDuration(booking))}</p>
           <b>${fmt(booking.total)}</b>
         </div>
       </div>
-      <div class="listing-actions ${booking.status === CONFIRMED ? 'grid2' : ''}">
+      <div class="listing-actions ${booking.status === CONFIRMED && !booking.checkedInAt ? 'grid2' : ''}">
         <button class="cta outline" onclick="bookingInfo('${booking.ref}')">Details</button>
-        ${booking.status === CONFIRMED ? `<button class="cta" onclick="manageBooking('${booking.ref}')">Manage</button>` : ''}
+        ${booking.status === CONFIRMED && !booking.checkedInAt ? `<button class="cta" onclick="manageBooking('${booking.ref}')">Manage</button>` : ''}
       </div>
     </article>`;
   }).join('');
@@ -615,14 +736,16 @@ function hostBookings() {
   const fromThisBrowser = state.bookings
     .filter(booking => state.own.some(listing => listing.id === booking.id))
     .map(booking => ({ ...booking, renter: booking.renter || state.profile.name }));
-  return [...fromThisBrowser, ...sampleIncoming];
+  const demoFacilityIds = [10, 11];
+  const appointments = state.bookings.filter(booking => demoFacilityIds.includes(booking.id));
+  return [...fromThisBrowser, ...appointments, ...sampleIncoming];
 }
 
 function host() {
   const incoming = hostBookings();
   const confirmed = incoming.filter(booking => booking.status === CONFIRMED).length;
   const earned = incoming.filter(booking => booking.status === COMPLETED)
-    .reduce((total, booking) => total + booking.rate * booking.qty * booking.months, 0);
+    .reduce((total, booking) => total + booking.rate * booking.qty * (booking.hours || booking.months), 0);
   const stats = [
     ['box', state.own.length, 'Listed'],
     ['calendar', confirmed, 'Confirmed'],
@@ -634,6 +757,7 @@ function host() {
       <p>List your spaces and track incoming reservations.</p>
       <button onclick="go('add')">Add a Space ${I('plus')}</button>
     </div>
+    <div class="card" style="margin-top:14px">${menu('shield', 'Facility operations', 'Capacity, arrivals and gate check-in', "go('operations')")}</div>
     <div class="stats">${stats.map(([icon, value, label]) => `<div class="card stat">
       ${I(icon)}<strong>${value}</strong><small>${label}</small></div>`).join('')}</div>
     <section class="section">
@@ -668,11 +792,109 @@ function host() {
     </section>`;
 }
 
+function operations() {
+  const listings = hourlySpaces();
+  const appointments = hostBookings().filter(booking => booking.hours && booking.status !== CANCELLED);
+  const next = appointments.find(booking => booking.status === CONFIRMED);
+  return `${head(true)}
+    <div class="pagehead"><h1>Facility Operations</h1><p class="muted">Review capacity and record demo gate activity.</p></div>
+    <section>
+      <div class="section-title"><h2>Hourly capacity</h2></div>
+      <div class="card pad">
+        ${listings.map(listing => `<div class="amountrow">
+          <div><strong>${esc(listing.name)}</strong>
+            <p class="small muted">${formatHour(listing.hourly.opens)}–${formatHour(listing.hourly.closes)} · ${listing.hourly.reserve} held internally</p>
+          </div>
+          <b>${listing.capacity - listing.hourly.reserve} bookable</b>
+        </div>`).join('')}
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-title"><h2>Gate check</h2></div>
+      <form class="card pad" onsubmit="verifyGate(event)">
+        <label class="fieldlabel" for="gate-reference">Booking reference</label>
+        <input class="field" id="gate-reference" name="reference" required placeholder="SP-…">
+        <label class="fieldlabel" for="gate-plate">Vehicle registration</label>
+        <input class="field" id="gate-plate" name="plate" required>
+        <label class="fieldlabel" for="gate-time">Demo gate time (Dhaka)</label>
+        <input class="field" id="gate-time" name="time" type="datetime-local" value="${dhakaTime()}" required>
+        ${next ? `<div class="journey-links"><button type="button" class="link" onclick="fillGateDemo('${next.ref}')">Load a demo arrival</button></div>` : ''}
+        <div class="spacer"></div><button class="cta">Verify booking</button>
+      </form>
+    </section>
+    <section class="section">
+      <div class="section-title"><h2>Appointments</h2></div>
+      <div class="card pad">${appointments.map(booking => `<div class="amountrow">
+        <div><strong>${esc(find(booking.id).name)}</strong>
+          <p class="small muted">${esc(booking.ref)} · ${esc(booking.start)} ${esc(booking.time)}</p></div>
+        ${statusPill(booking.checkedInAt && !booking.checkedOutAt ? 'Checked in' : booking.status)}
+      </div>`).join('') || '<p class="small muted">No hourly bookings yet.</p>'}</div>
+    </section>`;
+}
+
+function fillGateDemo(ref) {
+  const booking = state.bookings.find(item => item.ref === ref);
+  document.getElementById('gate-reference').value = booking.ref;
+  document.getElementById('gate-plate').value = booking.plate;
+  document.getElementById('gate-time').value = booking.checkedInAt || `${booking.start}T${booking.time}`;
+}
+
+function verifyGate(event) {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const ref = form.get('reference').trim().toUpperCase();
+  const plate = form.get('plate').trim().toUpperCase();
+  const time = form.get('time');
+  const booking = state.bookings.find(item => item.ref === ref);
+  const problem = gateProblem(booking, plate, time);
+  if (problem) return showToast(problem);
+  const entering = !booking.checkedInAt;
+  sheet('Booking verified', `<div class="card pad">
+    <h2>${esc(find(booking.id).name)}</h2>
+    <p class="muted">${esc(booking.ref)} · ${esc(booking.plate)}</p>
+    <div class="spacer"></div>
+    <button class="cta" onclick="recordGate('${ref}', '${esc(time)}')">${entering ? 'Confirm check-in' : 'Confirm check-out'}</button>
+  </div>`);
+}
+
+function gateProblem(booking, plate, time) {
+  if (!booking?.hours || !hourlySpaces().some(listing => listing.id === booking.id)) return 'Hourly booking not found';
+  if (booking.status !== CONFIRMED) return 'This booking is no longer active';
+  if (booking.plate !== plate) return 'Vehicle registration does not match';
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(time)) return 'Choose a valid gate time';
+  const timestamp = Date.parse(`${time}:00+06:00`);
+  const start = bookingStart(booking.start, booking.time);
+  if (!Number.isFinite(timestamp)) return 'Choose a valid gate time';
+  if (booking.checkedInAt) {
+    if (time < booking.checkedInAt) return 'Check-out must follow check-in';
+  } else if (timestamp < start || timestamp >= start + booking.hours * hourMs) {
+    return 'Arrival is outside the reserved time window';
+  }
+  return '';
+}
+
+function recordGate(ref, time) {
+  const booking = state.bookings.find(item => item.ref === ref);
+  const problem = gateProblem(booking, booking?.plate, time);
+  if (problem) return showToast(problem);
+  if (booking.checkedInAt) {
+    booking.checkedOutAt = time;
+    booking.status = COMPLETED;
+    showToast('Check-out recorded');
+  } else {
+    booking.checkedInAt = time;
+    showToast('Check-in recorded');
+  }
+  persist();
+  closeSheet();
+  render();
+}
+
 function hostBookingInfo(ref) {
   const booking = hostBookings().find(item => item.ref === ref);
   reservationDetails(booking, booking.renter);
 }
-function add(){const d=state.editId?find(state.editId):null;return `${head(true)}<div class="pagehead"><h1>${d?'Edit your space':'List your space'}</h1><p class="muted">Turn unused capacity into an opportunity.</p></div><form onsubmit="submitListing(event)"><label class="fieldlabel" for="listing-type">Space type</label><select class="field" id="listing-type" name="type" onchange="updateListingUnits(this.value)">${spaceTypes.map(c=>`<option ${d?.type===c?'selected':''}>${c}</option>`).join('')}</select><label class="fieldlabel" for="listing-name">Listing name</label><input class="field" id="listing-name" name="name" required value="${esc(d?.name||'')}" placeholder="e.g. Uttara Storage Hub"><label class="fieldlabel" for="listing-loc">Location</label><input class="field" id="listing-loc" name="loc" required value="${esc(d?.loc || (state.locationPoint ? '' : state.location))}"><div class="grid2"><div><label class="fieldlabel" for="listing-capacity">Capacity (${capacityUnit(d?.type || spaceTypes[0], 2)})</label><input class="field" id="listing-capacity" name="capacity" type="number" min="1" required value="${d?.capacity||''}"></div><div><label class="fieldlabel" for="listing-rate">Rate (৳ / ${categories[d?.type || spaceTypes[0]].rateUnit})</label><input class="field" id="listing-rate" name="rate" type="number" min="1" required value="${d?.rate||''}"></div></div><label class="fieldlabel" for="listing-desc">Description</label><textarea class="field" id="listing-desc" name="desc" rows="4" required placeholder="Access, facilities and rules">${esc(d?.desc||'')}</textarea><div class="spacer"></div><button class="cta">${d?'Save changes':'Publish demo listing'} ${I('right')}</button></form>`}
+function add(){const d=state.editId?find(state.editId):null;return `${head(true)}<div class="pagehead"><h1>${d?'Edit your space':'List your space'}</h1><p class="muted">Turn unused capacity into an opportunity.</p></div><form onsubmit="submitListing(event)"><label class="fieldlabel" for="listing-type">Space type</label><select class="field" id="listing-type" name="type" onchange="updateListingUnits(this.value)">${spaceTypes.map(c=>`<option ${d?.type===c?'selected':''}>${c}</option>`).join('')}</select><label class="fieldlabel" for="listing-name">Listing name</label><input class="field" id="listing-name" name="name" required value="${esc(d?.name||'')}" placeholder="e.g. Uttara Storage Hub"><label class="fieldlabel" for="listing-loc">Location</label><input class="field" id="listing-loc" name="loc" required value="${esc(d?.loc || (state.locationPoint ? '' : state.location))}"><div class="grid2"><div><label class="fieldlabel" for="listing-capacity">Capacity (${capacityUnit(d?.type || spaceTypes[0], 2)})</label><input class="field" id="listing-capacity" name="capacity" type="number" min="1" required value="${d?.capacity||''}"></div><div><label class="fieldlabel" for="listing-rate">Rate (৳ / ${d?.hourly ? d.unit : categories[d?.type || spaceTypes[0]].rateUnit})</label><input class="field" id="listing-rate" name="rate" type="number" min="1" required value="${d?.rate||''}"></div></div><label class="fieldlabel" for="listing-desc">Description</label><textarea class="field" id="listing-desc" name="desc" rows="4" required placeholder="Access, facilities and rules">${esc(d?.desc||'')}</textarea>${hourlyHostFields(d)}<div class="spacer"></div><button class="cta">${d?'Save changes':'Publish demo listing'} ${I('right')}</button></form>`}
 function simple() {
   if (state.page === 'help') {
     return `${head(true)}<div class="pagehead"><h1>Help &amp; FAQ</h1></div>
@@ -699,11 +921,11 @@ function simple() {
       </div>`).join('') || '<p class="pad muted">No activity yet.</p>'}
     </div>`;
 }
-function render(scroll=false){clearMap();const pages={home,demo,results,details,checkout,bookings,saved,profile,host,add,notifications:simple,payments:simple,help:simple};document.getElementById('screen').innerHTML=(pages[state.page]||home)();let active=['results','details','checkout'].includes(state.page)?'home':state.page==='demo'?'home':['host','add','notifications','payments','help'].includes(state.page)?'profile':state.page;const nav=document.getElementById('nav');nav.classList.toggle('hide',['details','checkout'].includes(state.page));nav.innerHTML=[['home','Home','home'],['bookings','Bookings','calendar'],['saved','Saved','saved'],['profile','Profile','user']].map(([p,l,i])=>`<button class="${active===p?'active':''}" onclick="go('${p}')" ${active===p?'aria-current="page"':''}><span class="navico">${I(i)}</span><span>${l}</span></button>`).join('');if(scroll)window.scrollTo(0,0);const canvas=document.getElementById('space-map');if(canvas)mountMap(canvas)}
+function render(scroll=false){clearMap();const pages={home,demo,operations,results,details,checkout,bookings,saved,profile,host,add,notifications:simple,payments:simple,help:simple};document.getElementById('screen').innerHTML=(pages[state.page]||home)();let active=['results','details','checkout'].includes(state.page)?'home':state.page==='demo'?'home':['host','add','operations','notifications','payments','help'].includes(state.page)?'profile':state.page;const nav=document.getElementById('nav');nav.classList.toggle('hide',['details','checkout'].includes(state.page));nav.innerHTML=[['home','Home','home'],['bookings','Bookings','calendar'],['saved','Saved','saved'],['profile','Profile','user']].map(([p,l,i])=>`<button class="${active===p?'active':''}" onclick="go('${p}')" ${active===p?'aria-current="page"':''}><span class="navico">${I(i)}</span><span>${l}</span></button>`).join('');if(scroll)window.scrollTo(0,0);const canvas=document.getElementById('space-map');if(canvas)mountMap(canvas)}
 function go(p){if(p===state.page)return;if(p==='add')state.editId=null;state.history.push(state.page);state.page=p;render(true)}function back() {
   state.page = state.history.pop() || 'home';
   render(true);
-}function searchCategory(c){state.category=c;state.query='';state.map=false;state.mapSelection=null;go('results');render(true)}function doSearch(e){e.preventDefault();state.query=new FormData(e.target).get('q').trim();state.category='All';go('results');render(true)}function openDetail(id){state.selected=id;go('details')}
+}function searchCategory(c){state.hourlyOnly=false;state.category=c;state.query='';state.map=false;state.mapSelection=null;go('results');render(true)}function doSearch(e){e.preventDefault();state.query=new FormData(e.target).get('q').trim();state.category='All';go('results');render(true)}function openDetail(id){state.selected=id;go('details')}
 function save(id) {
   const index = state.saved.indexOf(id);
   if (index < 0) {
@@ -809,7 +1031,18 @@ function saveLocation() {
 function filters(){sheet('Filter spaces',`<form onsubmit="applyFilters(event)"><label class="fieldlabel">Space type</label><select class="field" name="cat">${['All', ...spaceTypes].map(c=>`<option ${state.category===c?'selected':''}>${c}</option>`).join('')}</select><label class="fieldlabel">Start date</label><input class="field" type="date" name="start" value="${state.start}"><label class="fieldlabel">Sort by</label><select class="field" name="sort">${['Recommended','Nearest','Price: low to high'].map(x=>`<option ${state.sort===x?'selected':''}>${x}</option>`).join('')}</select><p class="subtle" style="margin-top:12px">Dates are for demo reservations; live availability is not connected.</p><div class="spacer"></div><button class="cta">Show spaces</button></form>`)}function applyFilters(e){e.preventDefault();let f=new FormData(e.target);state.category=f.get('cat');state.start=f.get('start')||state.start;state.sort=f.get('sort');state.query='';closeSheet();go('results');render(true)}
 function shareSpace(){let d=find(state.selected),s=`${d.name} — ${d.loc}, ${fmt(d.rate)} / ${d.unit} (Spotto demo)`;if(navigator.share)navigator.share({title:d.name,text:s}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(s).then(()=>showToast('Listing details copied')).catch(()=>sheet('Share space',`<p>${esc(s)}</p>`));else sheet('Share space',`<p>${esc(s)}</p>`)}
 function gallery(){let d=find(state.selected);sheet('Space photos',`${pic(d.img,'detail-photo')}${d.type==='Warehouse'?`<div class="spacer"></div>${pic('warehouseHD','detail-photo')}`:''}`)}
-function beginBooking(){let d=find(state.selected);state.qty=d.type==='Warehouse'?Math.min(5000,d.capacity):1;state.months=1;go('checkout')}
+function beginBooking() {
+  const listing = find(state.selected);
+  state.qty = listing.type === 'Warehouse' ? Math.min(5000, listing.capacity) : 1;
+  state.months = 1;
+  if (listing.hourly) {
+    state.start = dhakaTime().slice(0, 10);
+    state.hours = 1;
+    state.time = '';
+    state.plate = '';
+  }
+  go('checkout');
+}
 function setBooking(field, value) {
   const listing = find(state.selected);
   const max = field === 'qty' ? listing.capacity : 24;
@@ -823,10 +1056,19 @@ function confirmBooking() {
     return;
   }
   const listing = find(state.selected);
+  let slotDetails = {};
+  if (listing.hourly) {
+    const plate = state.plate.trim().toUpperCase();
+    if (!plate) return showToast('Enter your vehicle registration');
+    if (!hourlySlots(listing).some(slot => slot.time === state.time && slot.available >= state.qty)) {
+      return showToast('Choose an available start time');
+    }
+    slotDetails = { hours: state.hours, time: state.time, plate };
+  }
   const ref = 'SP-' + Date.now().toString(36).toUpperCase();
   state.bookings.unshift({
-    ref, id: listing.id, qty: state.qty, months: state.months, start: state.start,
-    rate: listing.rate, total: bookingTotal(listing.rate * state.qty * state.months),
+    ref, id: listing.id, qty: state.qty, months: state.months, start: state.start, ...slotDetails,
+    rate: listing.rate, total: bookingTotal(bookingSubtotal(listing)),
     pay: state.pay, status: CONFIRMED, renter: state.profile.name
   });
   persist();
@@ -840,7 +1082,8 @@ function confirmBooking() {
     <div class="amountrow"><span>Reference</span><b>${ref}</b></div>
     <p class="muted small">No real payment was made.</p>
     <div class="spacer"></div><button class="cta" onclick="closeSheet()">View my bookings</button>
-    ${hostLink ? `<div class="journey-links">${hostLink}</div>` : ''}
+    ${listing.hourly || hostLink ? `<div class="journey-links">
+      ${listing.hourly ? `<button class="link" onclick="bookingInfo('${ref}')">View entry pass</button>` : ''}${hostLink}</div>` : ''}
   </div>`);
 }
 function bookingInfo(ref) {
@@ -851,12 +1094,13 @@ function reservationDetails(booking, renter) {
   const listing = find(booking.id);
   const rows = [
     ['Reference', booking.ref], ['Start date', booking.start],
-    ['Duration', `${booking.months} month(s)`],
+    ['Duration', bookingDuration(booking)],
     ['Reserved capacity', `${booking.qty.toLocaleString()} ${capacityUnit(listing.type, booking.qty)}`]
   ];
+  if (booking.hours) rows.push(['Vehicle registration', booking.plate], ['Access', booking.checkedOutAt ? 'Checked out' : booking.checkedInAt ? 'Checked in' : booking.status === CONFIRMED ? 'Show this reference at the gate' : 'Unavailable']);
   if (renter) rows.push(['Renter', renter]);
   else rows.push(['Payment method', booking.pay]);
-  const amount = renter ? (booking.rate ?? listing.rate) * booking.qty * booking.months : booking.total;
+  const amount = renter ? (booking.rate ?? listing.rate) * booking.qty * (booking.hours || booking.months) : booking.total;
   sheet(renter ? 'Incoming booking' : 'Booking details', `<div class="card pad">
     ${pic(listing.img, 'detail-photo')}
     <h2 style="margin-top:14px">${esc(listing.name)}</h2>
@@ -867,7 +1111,12 @@ function reservationDetails(booking, renter) {
 }
 function manageBooking(ref) {
   const booking = state.bookings.find(item => item.ref === ref);
-  if (booking.status !== CONFIRMED) return;
+  if (booking.status !== CONFIRMED || booking.checkedInAt) return;
+  if (booking.hours) {
+    sheet('Manage reservation', `<p class="muted">Cancel your hourly reservation to release the slot.</p>
+      <div class="spacer"></div><button class="cta outline" onclick="cancelBooking('${ref}')">Cancel booking</button>`);
+    return;
+  }
   sheet('Manage reservation', `<p class="muted">Extend your booking or cancel this demo reservation.</p>
     ${booking.months < 24 ? `<div class="spacer"></div>
       <button class="cta" onclick="extendBooking('${ref}')">Extend by one month</button>`
@@ -878,7 +1127,7 @@ function manageBooking(ref) {
 
 function extendBooking(ref) {
   const booking = state.bookings.find(item => item.ref === ref);
-  if (booking.status !== CONFIRMED || booking.months >= 24) return;
+  if (booking.status !== CONFIRMED || booking.hours || booking.months >= 24) return;
   booking.rate ??= find(booking.id).rate;
   booking.months++;
   booking.total = bookingTotal(booking.rate * booking.qty * booking.months);
@@ -890,7 +1139,7 @@ function extendBooking(ref) {
 
 function cancelBooking(ref) {
   const booking = state.bookings.find(item => item.ref === ref);
-  if (booking.status !== CONFIRMED) return;
+  if (booking.status !== CONFIRMED || booking.checkedInAt) return;
   booking.status = CANCELLED;
   persist();
   closeSheet();
@@ -904,19 +1153,59 @@ function editListing(id) {
   render(true);
 }
 
+function hourlyHostFields(listing) {
+  const supported = ['Parking', 'Loading Bay', 'Truck Yard'].includes(listing?.type || 'Parking');
+  const schedule = listing?.hourly;
+  return `<details id="listing-hourly" class="location-manual" ${supported ? '' : 'hidden'} ${schedule ? 'open' : ''}>
+    <summary>Hourly booking</summary>
+    <label class="radio"><input type="checkbox" name="hourly" ${schedule ? 'checked' : ''}
+      onchange="updateListingUnits(this.form.elements.type.value)">Offer hourly reservations</label>
+    <div class="grid2"><div>
+      <label class="fieldlabel" for="listing-opens">Opens (Dhaka)</label>
+      <select class="field" id="listing-opens" name="opens">${Array.from({length: 24}, (_, i) => `<option value="${i}" ${i === (schedule?.opens ?? 8) ? 'selected' : ''}>${formatHour(i)}</option>`).join('')}</select>
+    </div><div>
+      <label class="fieldlabel" for="listing-closes">Closes (Dhaka)</label>
+      <select class="field" id="listing-closes" name="closes">${Array.from({length: 24}, (_, i) => `<option value="${i + 1}" ${i + 1 === (schedule?.closes ?? 20) ? 'selected' : ''}>${formatHour(i + 1)}</option>`).join('')}</select>
+    </div></div>
+    <label class="fieldlabel" for="listing-reserve">Capacity held for internal use</label>
+    <input class="field" id="listing-reserve" name="reserve" type="number" min="0" step="1" value="${schedule?.reserve ?? 0}">
+    <label class="radio"><input type="checkbox" name="authorized" ${schedule ? 'checked' : ''}>I’m authorized to offer this space.</label>
+  </details>`;
+}
+
 function updateListingUnits(type) {
   document.querySelector('label[for="listing-capacity"]').textContent = `Capacity (${capacityUnit(type, 2)})`;
-  document.querySelector('label[for="listing-rate"]').textContent = `Rate (৳ / ${categories[type].rateUnit})`;
+  const settings = document.getElementById('listing-hourly');
+  settings.hidden = !['Parking', 'Loading Bay', 'Truck Yard'].includes(type);
+  const hourly = !settings.hidden && settings.querySelector('[name=hourly]').checked;
+  document.querySelector('label[for="listing-rate"]').textContent = `Rate (৳ / ${hourly ? categories[type].unit + ' / hour' : categories[type].rateUnit})`;
 }
 
 function submitListing(event) {
   event.preventDefault();
   const form = Object.fromEntries(new FormData(event.target));
   const id = state.editId || Date.now();
-  const { image: img, rateUnit: unit } = categories[form.type];
+  const { image: img, rateUnit, unit: capacityLabel } = categories[form.type];
+  const capacity = Number(form.capacity);
+  const previous = find(id);
+  let hourly;
+  if (form.hourly && ['Parking', 'Loading Bay', 'Truck Yard'].includes(form.type)) {
+    const opens = Number(form.opens);
+    const closes = Number(form.closes);
+    const reserve = Number(form.reserve);
+    if (!form.authorized) return showToast('Confirm you are authorized to offer this space');
+    if (opens >= closes || !Number.isInteger(reserve) || reserve < 0 || reserve >= capacity) return showToast('Choose valid hours and leave some capacity available to book');
+    hourly = { opens, closes, reserve, vehicle: form.type === 'Parking' ? 'Car or SUV' : 'Commercial truck' };
+  }
+  const scheduleChanged = JSON.stringify(previous?.hourly) !== JSON.stringify(hourly);
+  if (previous && state.bookings.some(booking => booking.id === id && booking.status === CONFIRMED) &&
+      (scheduleChanged || previous.capacity !== capacity || previous.type !== form.type)) {
+    return showToast('Manage active bookings before changing type, capacity or hours');
+  }
+  const unit = hourly ? `${capacityLabel} / hour` : rateUnit;
   const listing = {
     id, type: form.type, name: form.name, loc: form.loc,
-    rate: Number(form.rate), capacity: Number(form.capacity), desc: form.desc, img, unit, dist: 0
+    rate: Number(form.rate), capacity, desc: form.desc, img, unit, hourly, dist: 0
   };
   if (state.editId) state.own = state.own.map(item => item.id === id ? listing : item);
   else state.own.push(listing);
