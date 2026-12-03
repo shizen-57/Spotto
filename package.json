@@ -17,6 +17,7 @@
   "homepage": "https://github.com/shizen-57/Spotto#readme",
   "private": true,
   "dependencies": {
+    "html-react-parser": "^6.1.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
