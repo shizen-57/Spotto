@@ -2,14 +2,25 @@
 
 Spotto is a proposed space and logistics platform for facilities and renters in Bangladesh. The Round 1 prototype shows how idle space could become bookable and how a facility could coordinate a truck's arrival, gate verification, dock use, and departure.
 
-## Try the Round 1 prototype
+## Run the Round 1 prototype
 
-Open `index.html` in a browser or use the deployed demo. The app uses sample listings and browser-side UI state. Reservations, payments, vacancy signals, gate passes, and OCR results are simulations.
+Use Node.js 22.12 or later and install the locked dependencies from the repository root.
 
-- **Start here** with **Explore the demo → Start enterprise walkthrough**. Publish two sample docks, choose a slot, review a booking, try an unreadable sample plate, then confirm check-in and check-out.
-- **Try listing and booking** with **Profile → Switch demo profile**. As **Slot owner**, create an hourly rental, appointment, or monthly lease. Set availability. Switch to **Normal user** in the same tab and find or book the space.
-- **Preview arrival** from **Profile → Booking schedule**. The demo checks the sample booking against the selected gate sticker and time. The gate display is a sample interface.
-- **Browse the map preview** through **Find → Map view**. Locations and prices use built-in fixture data and an illustrative map.
+```sh
+npm ci
+npm run dev
+```
+
+`npm run build` produces the static site in `dist/`. Use `npm run preview` to test that output locally. The Vercel configuration uses the Vite preset and serves `dist/`. Deploy a production URL with `npx vercel --prod` from a signed-in Vercel account, or have the GitHub repository owner connect the repo to a Vercel project. Verify the production link in a signed-out browser before submitting.
+
+## Try one truck visit
+
+1. Choose **Continue as owner** or **Start factory demo**. Bay 1 stays private for company trucks. Publish selected sample windows for bays 2 and 3.
+2. Select **Switch to renter**. Compare the earliest eligible slot with an alternative, then confirm a sample reservation. To start directly as a renter in a fresh session, choose **Load sample availability**.
+3. Open **My booking** and choose **Present pass at sample gate**. The same visit opens on the owner’s gate display. Try an unreadable plate and use **Review manually**, or use the clear sample. Entering a mismatched plate leaves the visit pending.
+4. Confirm check-in and check-out, then open **Completed visits** to see the recorded times and the pilot measurement plan. Use **Restart factory demo** to clear that sample visit and start again.
+
+The owner and renter interfaces share one simulated booking in the same browser. Refreshing retains the sample state when browser storage is available. The gate sticker, plate read, times, and payment are simulated. Use a fictional plate. The wider marketplace remains available from the renter interface with its own browser-local demo data. The renter map uses an illustrative diagram and selectable sample areas.
 
 ## Track 2.5 and SDG Target 9.4
 
@@ -46,6 +57,6 @@ A proposed production stack is the existing web UI with a lightweight server API
 
 The **5 December** submission requires the public-access deck, pitch video, GitHub repository, and deployed prototype. Check repository visibility, asset rights, and the required open-source license before submission. The organizer decides whether prior development history is eligible.
 
-- OpenAI tools assisted coding and created the category artwork. The demo labels AI-generated category icons.
+- OpenAI tools assisted coding and created the category artwork. The marketplace labels its AI-generated category icons. React and Vite are the open-source tools used to build the new frontend.
 - Sample people, plates, facilities, demand, prices, and bookings illustrate the UI. They are not measured market or SDG results.
-- The current demo is a self-contained HTML, CSS, and JavaScript frontend. The illustrative map does not request map tiles or device location. The earlier prototype history includes live map and location experiments.
+- The current demo is a static React and Vite frontend. In keeping with the Phase 1 integration boundary, the active prototype uses illustrative maps and sample locations. Earlier commits include OpenStreetMap tiles and browser geolocation experiments. The organizer decides whether that history is eligible.
