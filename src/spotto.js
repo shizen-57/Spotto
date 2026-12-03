@@ -219,7 +219,23 @@ const cats = () => `<div class="categories">${spaceTypes.map(type => `
     <img src="${categoryIcons[type]}" alt=""><span>${type}</span>
   </button>`).join('')}</div>`;
 const searchbar=(q='')=>`<form class="search" data-spotto-submit="doSearch(event)">${I('search')}<input aria-label="Search for a space" name="q" placeholder="Search for a space" value="${esc(q)}"><button type="button" class="filter" data-spotto-click="filters()" aria-label="Filters">${I('filter')}</button></form>`;
-function home(){return `${head()}<button class="location" data-spotto-click="locationSheet()">${I('pin')}<span class="location-label" data-location-label>${esc(searchLocationLabel())}</span>${I('down')}</button><div class="hero">${pic('hero')}<h1>Space that<br>moves your<br><span class="mark">business</span></h1><p>Find parking, storage and logistics spaces in one place.</p></div>${searchbar()}${demoEntry()}${cats()}<p class="tiny muted category-art-credit">Category icons are AI-generated.</p><button class="host-strip" data-spotto-click="go('host')">${I('warehouse')}<span>Have a space? List it on Spotto</span>${I('right')}</button><div class="card"><button class="menu" data-spotto-click="go('bookings')"><span class="tileicon">${I('calendar')}</span><div class="grow"><h3>Manage Your Bookings</h3><p class="muted">View, modify or extend reservations</p></div>${I('right')}</button></div><section class="section"><div class="section-title nearby-heading"><h2>Nearby Spaces</h2><div class="row nearby-actions"><button class="action-button" data-spotto-click="openMap()">${I('map')} Map view</button><button class="action-button accent-action" data-spotto-click="searchCategory('All')">See All ${I('right')}</button></div></div><div id="nearby-list">${nearbyListings().map(card).join('')}</div></section>`}
+function home() {
+  return `${head()}
+    <button class="location" data-spotto-click="locationSheet()">${I('pin')}<span class="location-label" data-location-label>${esc(searchLocationLabel())}</span>${I('down')}</button>
+    <div class="hero">${pic('hero')}<h1>Space that<br>moves your<br><span class="mark">business</span></h1><p>Find parking, storage and logistics spaces in one place.</p></div>
+    ${searchbar()}${demoEntry()}${cats()}
+    <p class="tiny muted category-art-credit">Category icons are AI-generated.</p>
+    <div class="card"><button class="menu" data-spotto-click="go('bookings')">
+      <span class="tileicon">${I('calendar')}</span><div class="grow"><h3>Manage Your Bookings</h3><p class="muted">View, modify or extend reservations</p></div>${I('right')}
+    </button></div>
+    <section class="section">
+      <div class="section-title nearby-heading"><h2>Nearby Spaces</h2><div class="row nearby-actions">
+        <button class="action-button" data-spotto-click="openMap()">${I('map')} Map view</button>
+        <button class="action-button accent-action" data-spotto-click="searchCategory('All')">See All ${I('right')}</button>
+      </div></div>
+      <div class="listing-grid" id="nearby-list">${nearbyListings().map(card).join('')}</div>
+    </section>`;
+}
 function demoEntry() {
   return `<div class="card demo-entry">
     <button class="menu" data-spotto-click="go('demo')">
@@ -480,7 +496,10 @@ function linkDemoGate(event) {
 function ownerManagement() {
   const monthly = ownerMonthlyListings();
   const timed = providerDemo.resources;
-  return `<div class="card">${menu('shield', 'Facility operations', 'Verify check-in, check-out and recent visits', "go('operations')")}</div><section class="section">
+  return `<div class="card">
+    ${menu('shield', 'Facility operations', 'Verify check-in, check-out and recent visits', "go('operations')")}
+    ${menu('warehouse', 'Host dashboard', 'Manage listings and incoming reservations', "go('host')")}
+    </div><section class="section">
     <div class="owner-section-title row between"><h2>Timed rentals &amp; appointments</h2><button class="action-button" data-spotto-click="setOwnerTab('home')">${I('plus')} Add a space</button></div>
     ${timed.map(ownerResourceCard).join('') ||
       '<div class="card pad"><p class="muted">Add a timed rental or appointment listing to set your available slots.</p></div>'}
@@ -559,6 +578,7 @@ function ownerDemo() {
 }
 
 function openOwnerSetup(mode, id = null) {
+  if (state.workspace !== 'owner') return;
   providerDemo.setupMode = mode;
   providerDemo.availability = mode === 'monthly' ? null : newAvailabilityDraft();
   providerDemo.setupListingId = id;
@@ -1550,7 +1570,7 @@ function demo() {
         <button class="action-button" data-spotto-click="go('profile')">${I('user')} My profile</button>
       </div>
     </article>
-    <article class="card pad journey">
+    ${state.workspace === 'owner' ? `<article class="card pad journey">
       <div class="row"><span class="tileicon">${I('warehouse')}</span><div class="grow">
         <h2>Space host</h2>
         <p class="muted">Publish a space, edit its listing and review incoming reservations and completed earnings.</p>
@@ -1560,7 +1580,7 @@ function demo() {
         <button class="action-button" data-spotto-click="go('add')">${I('plus')} List a space</button>
         <button class="action-button" data-spotto-click="go('operations')">${I('warehouse')} Try facility operations</button>
       </div>
-    </article>`;
+    </article>` : ''}`;
 }
 
 function findHourlyParking() {
@@ -1617,7 +1637,7 @@ function results() {
         ${['Recommended', 'Nearest', 'Price: low to high'].map(sort => `<option ${sort === state.sort ? 'selected' : ''}>${sort}</option>`).join('')}
       </select>
     </div>
-    ${matches.length ? `<div id="search-list" tabindex="-1" aria-label="Search results, page ${page}">${visible.map(card).join('')}</div>
+    ${matches.length ? `<div class="listing-grid" id="search-list" tabindex="-1" aria-label="Search results, page ${page}">${visible.map(card).join('')}</div>
       ${pages > 1 ? `<nav class="row between search-pagination" aria-label="Search results pages">
         <button class="action-button" ${page === 1 ? 'disabled' : ''} data-spotto-click="pageResults(${page - 1}, true)">Previous</button>
         <span class="small muted" role="status">Page ${page} of ${pages} · ${offset + 1}–${offset + visible.length} of ${matches.length}</span>
@@ -1977,8 +1997,27 @@ function bookings() {
       <p class="muted">Your confirmed reservations will appear here.</p>
       <button class="cta" data-spotto-click="searchCategory('All')">Find a space</button></div>`)}`;
 }
-function saved(){const a=all().filter(d=>state.saved.includes(d.id));return `${head()}<div class="pagehead"><h1>Saved Spaces</h1><p class="muted">Keep your favorite spaces in one place.</p></div>${a.length?a.map(card).join(''):`<div class="empty card">${I('saved')}<h2>Save your favorites</h2><p class="muted">Tap the heart on any listing to save it here.</p><button class="cta" data-spotto-click="searchCategory('All')">Explore spaces</button></div>`}`}
-function profile(){return `${head()}<div class="profiletop">${pic('avatar','avatar')}<div class="grow"><h2>${esc(state.profile.name)}</h2><p class="muted small" style="margin-top:5px">${esc(state.profile.email)}<br>${esc(state.profile.phone)}</p></div><button class="circle" data-spotto-click="editProfile()" aria-label="Edit profile">${I('edit')}</button></div><div class="card">${menu('calendar','My Bookings','','go(\'bookings\')')}${menu('saved','Saved Spaces','','go(\'saved\')')}${menu('card','My Payments','','go(\'payments\')')}</div><div class="spacer"></div><div class="card" style="background:var(--soft)">${menu('warehouse','Host with Spotto','','go(\'host\')')}</div><div class="spacer"></div><div class="card">${menu('user','Switch demo profile','','go(\'rolePicker\')')}${menu('map','Explore the demo','','go(\'demo\')')}${menu('settings','Account Settings','','editProfile()')}${menu('help','Help & FAQ','','go(\'help\')')}${menu('logout','Log Out','','showToast(\'Demo profile — no login required\')')}</div>${profileBookingTimes()}`}
+function saved(){const a=all().filter(d=>state.saved.includes(d.id));return `${head()}<div class="pagehead"><h1>Saved Spaces</h1><p class="muted">Keep your favorite spaces in one place.</p></div>${a.length?`<div class="listing-grid">${a.map(card).join('')}</div>`:`<div class="empty card">${I('saved')}<h2>Save your favorites</h2><p class="muted">Tap the heart on any listing to save it here.</p><button class="cta" data-spotto-click="searchCategory('All')">Explore spaces</button></div>`}`}
+function profile() {
+  return `${head()}
+    <div class="profiletop">${pic('avatar', 'avatar')}
+      <div class="grow"><h2>${esc(state.profile.name)}</h2><p class="muted small" style="margin-top:5px">${esc(state.profile.email)}<br>${esc(state.profile.phone)}</p></div>
+      <button class="circle" data-spotto-click="editProfile()" aria-label="Edit profile">${I('edit')}</button>
+    </div>
+    <div class="card">
+      ${menu('calendar', 'My Bookings', '', "go('bookings')")}
+      ${menu('saved', 'Saved Spaces', '', "go('saved')")}
+      ${menu('card', 'My Payments', '', "go('payments')")}
+    </div>
+    <div class="spacer"></div>
+    <div class="card">
+      ${menu('user', 'Switch demo profile', '', "go('rolePicker')")}
+      ${menu('map', 'Explore the demo', '', "go('demo')")}
+      ${menu('settings', 'Account Settings', '', 'editProfile()')}
+      ${menu('help', 'Help & FAQ', '', "go('help')")}
+      ${menu('logout', 'Log Out', '', "showToast('Demo profile — no login required')")}
+    </div>${profileBookingTimes()}`;
+}
 function hostBookings() {
   const fromThisBrowser = state.bookings
     .filter(booking => state.own.some(listing => listing.id === booking.id))
@@ -2110,7 +2149,7 @@ function render(scroll = false) {
     ? (['operations', 'host', 'add'].includes(state.page) ? 'manage' : providerDemo.ownerTab || 'home')
     : active;
   publishView({
-    picker, owner, ownerScreen, gate, current, revision: ++revision,
+    picker, owner, ownerScreen, gate, current, page: state.page, revision: ++revision,
     workspace: state.workspace,
     markup: picker ? '' : (pages[state.page] || home)(),
     tabs: tabs.map(([id, label, icon]) => ({ id, label, icon: I(icon) })),
@@ -2122,7 +2161,14 @@ function openFind() {
   if (state.page !== 'results') searchCategory('All');
 }
 
-function go(p){if(p===state.page)return;if(p==='add')state.editId=null;state.history.push(state.page);state.page=p;render(true)}function back() {
+function go(page) {
+  if (page === state.page || (['host', 'add'].includes(page) && state.workspace !== 'owner')) return;
+  if (page === 'add') state.editId = null;
+  state.history.push(state.page);
+  state.page = page;
+  render(true);
+}
+function back() {
   state.page = state.history.pop() || 'rolePicker';
   render(true);
 }function searchCategory(c){state.resultPage=1;state.hourlyOnly=false;state.category=c;state.query='';state.map=false;state.mapSelection=null;go('results');render(true)}function doSearch(e){state.resultPage=1;e.preventDefault();state.query=new FormData(e.target).get('q').trim();state.category='All';go('results');render(true)}function openDetail(id){state.selected=id;go('details')}
@@ -2276,14 +2322,12 @@ function confirmBooking() {
   // Return from bookings to the listing with Back, bypassing the completed checkout.
   state.page = 'bookings';
   render(true);
-  const hostLink = state.own.some(item => item.id === listing.id) ?
-    `<button class="action-button" data-spotto-click="openHostAfterBooking()">${I('warehouse')} View as host</button>` : '';
   sheet('Booking confirmed!', `<div class="card pad">
     <h2>${esc(listing.name)}</h2>
     <div class="amountrow"><span>Reference</span><b>${ref}</b></div>
     <p class="muted small">No real payment was made.</p>
     <div class="spacer"></div><button class="cta" data-spotto-click="closeSheet()">View my bookings</button>
-    <div class="journey-links"><button class="action-button" data-spotto-click="showStickerPass('${ref}')">${I('shield')} View gate pass</button>${hostLink}</div>
+    <div class="journey-links"><button class="action-button" data-spotto-click="showStickerPass('${ref}')">${I('shield')} View gate pass</button></div>
   </div>`);
 }
 function bookingInfo(ref) {
@@ -2403,6 +2447,7 @@ function updateListingUnits(type) {
 
 function submitListing(event) {
   event.preventDefault();
+  if (state.workspace !== 'owner') return;
   const form = Object.fromEntries(new FormData(event.target));
   const id = state.editId || Date.now();
   const { image: img } = categories[form.type];
@@ -2463,18 +2508,13 @@ function showAllResultHours() {
   pageResults(1);
 }
 
-function openHostAfterBooking() {
-  closeSheet();
-  go('host');
-}
-
 export const actions = {
   addAvailabilityRange, addCustomAvailability, applyFilters, availabilityDay, back, beginBooking,
   bookDemoResource, bookingInfo, cancelBooking, changeLocation, chooseDemoLocation, chooseOwnerCategory,
   choosePayment, clearAvailabilityDraft, closeBackdrop, closeSheet, confirmBooking, doSearch,
   editDemoRate, editListing, editProfile, enterDemoRole, extendBooking, filterResultsCategory, filters,
   findHourlyParking, gallery, go, hostBookingInfo, linkDemoGate, linkGateSheet, locationSheet, manageBooking,
-  openAvailability, openAvailabilityBoundary, openDetail, openFind, openGateDisplay, openHostAfterBooking,
+  openAvailability, openAvailabilityBoundary, openDetail, openFind, openGateDisplay,
   openMap, openOwnerSetup, openRenterSlots, openWorkspace, pageResults, previewOwnerPhoto, recordGate,
   requestGateAction, retryEnterpriseScan, reviewEnterprisePlate, reviewGate, sampleGateCode, save, saveAvailability, saveDemoRate, saveOwnerListing,
   saveOwnerName, searchCategory, selectAvailabilityBoundary, selectMapSpace, selectOperationsGate,

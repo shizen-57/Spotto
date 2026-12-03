@@ -75,9 +75,9 @@ function Sheet({ modal }) {
 
 function App({ view }) {
   return <>
-    <div className="app">
+    <div className={view.hideNav ? 'app' : 'app has-navigation'}>
       <div className="status"><span>9:41</span><span id="statusIcons"><Template markup={statusIcons} /></span></div>
-      <main id="screen" className={['screen', view.ownerScreen && 'owner-screen', view.gate && 'guard-screen'].filter(Boolean).join(' ')}>
+      <main id="screen" className={['screen', 'screen-' + view.page, view.ownerScreen && 'owner-screen', view.gate && 'guard-screen'].filter(Boolean).join(' ')}>
         {view.picker ? <RolePicker workspace={view.workspace} /> : <Template key={view.revision} markup={view.markup} />}
       </main>
       <Navigation view={view} />
