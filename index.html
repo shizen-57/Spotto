@@ -1,10 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#faf7f4"><title>Spotto — Space that moves your business</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><style>
 :root{--bg:#faf7f4;--paper:#fffdfa;--ink:#10110e;--muted:#63645e;--line:#e8e3de;--accent:#f0fd5b;--soft:#f5f9cf;--shadow:0 3px 9px #29201a0b;--r:19px}*{box-sizing:border-box}body{margin:0;background:#ece9e5;color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #818600;outline-offset:3px}button:active{transform:scale(.98)}a{color:inherit}img{display:block;object-fit:cover;max-width:100%}h1,h2,h3,p{margin:0}h1,h2,h3,.brand{letter-spacing:-.055em;font-weight:850}h1{font-size:32px;line-height:1.03}h2{font-size:23px;line-height:1.12}h3{font-size:16px;line-height:1.15}p{line-height:1.4}.muted{color:var(--muted)}.small{font-size:12px}.tiny{font-size:11px}.bold{font-weight:750}.ico{width:22px;height:22px;flex:none;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.app{max-width:450px;min-height:100dvh;background:var(--bg);margin:auto;position:relative;display:flex;flex-direction:column;box-shadow:0 0 55px #2221}.screen{padding:0 18px 108px;flex:1;min-height:0}.status{display:flex;justify-content:space-between;padding:10px 24px 4px;font-size:11px;font-weight:700}.status span:last-child{display:flex;align-items:center;gap:4px}.status .ico{width:13px;height:13px}.top{height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px}.brand{font-size:29px;display:flex;align-items:center;gap:5px;line-height:1}.brand svg{width:25px;height:32px}.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.grow{flex:1;min-width:0}.circle{width:38px;height:38px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;background:var(--paper);position:relative;box-shadow:var(--shadow)}.dot{width:8px;height:8px;border-radius:50%;background:#ff6255;position:absolute;right:5px;top:5px;border:1px solid white}.location{display:flex;align-items:center;gap:7px;font-weight:750;margin:3px 0 17px 8px}.location .ico{width:17px;height:17px}.hero{position:relative;isolation:isolate;min-height:207px;padding:8px 6px 8px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}.hero img{position:absolute;width:57%;height:100%;right:-12px;bottom:0;object-fit:contain;object-position:right bottom;z-index:-1}.hero h1{font-size:clamp(31px,8.7vw,40px);font-weight:900;letter-spacing:-.069em;line-height:1.01;max-width:69%;position:relative;z-index:1}.mark{display:inline-block;background:var(--accent);border-radius:100px;padding:1px 10px 4px;margin-left:-4px}.hero p{max-width:52%;font-weight:600;font-size:13px;margin-top:13px;line-height:1.35}.search{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid #dad6d0;box-shadow:0 3px 5px #1111;border-radius:30px;padding:5px 5px 5px 15px;min-height:49px;margin:7px 0 17px}.search input{border:0;background:transparent;outline:0;flex:1;min-width:0;font-size:14px}.search .filter{background:var(--accent);border-radius:50%;width:38px;height:38px;display:grid;place-items:center;flex:none}.categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 6px;margin:12px 0 20px}
-.category{min-width:0;padding:4px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;border-radius:12px;font-weight:750;font-size:12px;line-height:1.2;text-align:center}
+.category{min-width:0;padding:4px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;border-radius:12px;font-weight:750;font-size:13px;line-height:1.2;text-align:center}
 .category img{width:100%;height:64px;object-fit:contain;transition:transform .18s ease}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.category:hover img{transform:translateY(-3px)}}
-.host-strip{background:var(--soft);border-radius:100px;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;margin:2px 0 17px;font-weight:750;color:#444900;gap:8px}.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}.pad{padding:15px}.menu{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:14px 12px;min-height:56px}.menu+.menu{border-top:1px solid var(--line)}.menu .grow p{margin-top:4px;font-size:12px}.tileicon{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;background:#faf5dd}.section{margin-top:22px}.section-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px;gap:8px}.link{font-weight:750;color:#4e29d4;font-size:13px}.listing{display:flex;align-items:stretch;gap:12px;padding:8px;margin-bottom:10px;text-align:left;position:relative}.listing .photo{width:34%;min-height:100px;border-radius:13px;object-fit:cover}.listing .info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:2px 20px 2px 0}.tag{align-self:flex-start;background:var(--accent);border-radius:20px;padding:4px 9px;font-size:10px;line-height:1;font-weight:800;white-space:nowrap;display:inline-block}.listing h3{font-size:16px;letter-spacing:-.045em}.listing .price{font-weight:800;font-size:15px;letter-spacing:-.035em}.listing .price span{font-weight:400;font-size:12px;color:#444}.locline{display:flex;align-items:center;gap:4px;color:#666;font-size:11px}.locline .ico{width:13px;height:13px}.heart{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:28px;height:28px}.heart .ico{width:19px;height:19px}.hearted .ico{fill:#ff6b6b;stroke:#b73535}.nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,450px);background:#fffdfbf5;border-top:1px solid var(--line);border-radius:20px 20px 0 0;display:grid;grid-template-columns:repeat(4,1fr);padding:9px 10px max(12px,env(safe-area-inset-bottom));box-shadow:0 -4px 14px #29201a06;backdrop-filter:blur(10px)}.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:650;color:#4b4d48}.nav .navico{height:33px;width:43px;display:grid;place-items:center;border-radius:25px}.nav .active{color:#10140a}.nav .active .navico{background:var(--accent)}.nav .active .ico{fill:#17210b;stroke:#17210b}.nav .active span:last-child{background:var(--accent);border-radius:20px;padding:2px 9px;margin-top:-1px}.pagehead{margin:14px 0 18px}.pagehead p{margin-top:7px}.chips{display:flex;gap:7px;overflow:auto;scrollbar-width:none;margin:12px 0 17px}.chip{white-space:nowrap;flex:none;border:1px solid var(--line);border-radius:25px;padding:9px 13px;background:var(--paper);font-size:12px;font-weight:650}.chip.selected{background:var(--accent);border-color:var(--accent)}.field{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:12px;min-height:45px}.fieldlabel{display:block;font-size:12px;font-weight:700;margin:11px 0 6px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cta{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;border-radius:30px;background:var(--accent);font-weight:800;font-size:15px;min-height:49px;padding:12px 15px}.outline{border:1px solid #151611;background:transparent}.cta.dark{background:#171813;color:white}.bottom-action{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,450px);padding:14px 18px max(14px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:12;display:flex;align-items:center;gap:12px}.bottom-action .cta{flex:1}.detail-photo{width:100%;height:217px;border-radius:20px;object-fit:cover}.gallery{position:relative;margin:9px 0 15px}.gallery-count{position:absolute;bottom:9px;right:9px;background:#151515c9;color:white;padding:5px 10px;border-radius:14px;font-size:12px}.detail-title{font-size:33px;margin:8px 0}.features{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:17px 0}.feature{border:1px solid var(--line);border-radius:15px;text-align:center;background:var(--paper);padding:12px 3px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px}.feature strong{font-size:13px}.detailcopy{font-size:14px;line-height:1.5;margin-top:8px}.amountrow{display:flex;justify-content:space-between;align-items:center;gap:9px;font-size:13px;padding:9px 0}.total{background:var(--accent);border-radius:12px;padding:12px;font-weight:800;font-size:15px}.summary-img{width:87px;height:83px;border-radius:12px}.radio{display:flex;align-items:center;gap:10px;width:100%;padding:14px 12px;border-bottom:1px solid var(--line);font-weight:650}.radio:last-child{border-bottom:0}.radio input{accent-color:#a6b600;width:17px;height:17px}.profiletop{padding:24px 0;display:flex;align-items:center;gap:15px}.avatar{width:86px;height:86px;object-fit:cover;border-radius:50%;background:var(--accent)}.hosthero{background:var(--accent);border-radius:21px;padding:20px;position:relative;overflow:hidden;min-height:161px;isolation:isolate}.hosthero img{position:absolute;width:45%;height:95%;object-fit:contain;bottom:0;right:0;z-index:-1;mix-blend-mode:multiply}.hosthero h1{max-width:65%;font-size:30px}.hosthero p{max-width:59%;margin:7px 0 13px;font-size:12px}.hosthero button{background:white;border-radius:22px;padding:10px 15px;font-weight:750}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.stat{text-align:center;padding:13px 4px;border-radius:15px}.stat strong{display:block;font-size:21px;letter-spacing:-1px;margin:6px 0 2px}.stat small{color:var(--muted);font-size:10px}.empty{text-align:center;padding:40px 16px}.empty .ico{width:45px;height:45px;color:#898b75;margin-bottom:16px}.empty p{margin:10px 0 22px}.sheetback{position:fixed;inset:0;background:#18181366;z-index:30;display:flex;align-items:flex-end;justify-content:center}.sheet{width:min(450px,100%);max-height:90dvh;overflow:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:22px 20px 28px;box-shadow:0 -12px 50px #0002}.handle{height:4px;background:#c8c4be;width:36px;border-radius:8px;margin:-8px auto 20px}.toast{position:fixed;z-index:50;bottom:90px;left:50%;transform:translateX(-50%);background:#171813;color:white;padding:12px 20px;border-radius:30px;max-width:90%;box-shadow:0 4px 15px #0002;font-size:13px}.statuspill{padding:5px 9px;border-radius:20px;font-size:10px;background:#edf3d7;font-weight:700}.divider{height:1px;background:var(--line);margin:9px 0}.spacer{height:12px}.bookingcard{padding:14px;margin-bottom:12px}.bookingcard .photo{width:80px;height:70px;border-radius:12px}.bookingcard .cta{min-height:38px;font-size:13px}.subtle{font-size:11px;color:#777}.hide{display:none!important}@media(min-width:600px){.app{min-height:100dvh}.screen{padding-left:22px;padding-right:22px}.hero h1{font-size:40px}}@media(max-width:350px){.screen{padding-left:12px;padding-right:12px}.category{font-size:10px}.hero h1{font-size:30px}.listing h3{font-size:14px}.hero{min-height:190px}}
+.host-strip{background:var(--soft);border-radius:100px;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;margin:2px 0 17px;font-weight:750;color:#444900;gap:8px}.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}.pad{padding:15px}.menu{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:14px 12px;min-height:56px}.menu+.menu{border-top:1px solid var(--line)}.menu .grow p{margin-top:4px;font-size:12px}.tileicon{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;background:#faf5dd}.section{margin-top:22px}.section-title{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px;gap:8px}.action-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;max-width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);font-size:14px;font-weight:750;line-height:1.2;text-align:center}
+.action-button.accent-action{background:var(--soft);border-color:#e0e6b7}
+.action-button .ico{width:16px;height:16px}
+@media(hover:hover){.action-button:hover{background:var(--soft);border-color:#d7dda1}}
+.action-button:focus-visible{outline:2px solid #818600;outline-offset:2px}.listing{display:flex;align-items:stretch;gap:12px;padding:8px;margin-bottom:10px;text-align:left;position:relative}.listing .photo{width:34%;min-height:100px;border-radius:13px;object-fit:cover}.listing .info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:2px 20px 2px 0}.tag{align-self:flex-start;max-width:100%;background:var(--accent);border-radius:12px;padding:5px 9px;font-size:12px;line-height:1.1;font-weight:800;overflow-wrap:anywhere;display:inline-block}.listing h3{font-size:16px;letter-spacing:-.045em}.listing .price{font-weight:800;font-size:15px;letter-spacing:-.035em}.listing .price span{font-weight:400;font-size:12px;color:#444}.locline{display:flex;align-items:center;gap:4px;color:#666;font-size:12px}.locline .ico{width:13px;height:13px}.heart{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:28px;height:28px}.heart .ico{width:19px;height:19px}.hearted .ico{fill:#ff6b6b;stroke:#b73535}.nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,450px);background:#fffdfbf5;border-top:1px solid var(--line);border-radius:20px 20px 0 0;display:grid;grid-template-columns:repeat(4,1fr);padding:9px 10px max(12px,env(safe-area-inset-bottom));box-shadow:0 -4px 14px #29201a06;backdrop-filter:blur(10px)}.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:650;color:#4b4d48}.nav .navico{height:33px;width:43px;display:grid;place-items:center;border-radius:25px}.nav .active{color:#10140a}.nav .active .navico{background:var(--accent)}.nav .active .ico{fill:#17210b;stroke:#17210b}.nav .active span:last-child{background:var(--accent);border-radius:20px;padding:2px 9px;margin-top:-1px}.pagehead{margin:14px 0 18px}.pagehead p{margin-top:7px}.chips{display:flex;gap:7px;overflow:auto;scrollbar-width:none;margin:12px 0 17px}.chip{white-space:nowrap;flex:none;border:1px solid var(--line);border-radius:14px;padding:9px 13px;min-height:38px;background:var(--paper);font-size:13px;font-weight:700}.chip.selected{background:var(--accent);border-color:var(--accent)}.field{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:14px;padding:12px;min-height:45px}.fieldlabel{display:block;font-size:13px;font-weight:700;margin:11px 0 6px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cta{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;border-radius:30px;background:var(--accent);font-weight:800;font-size:15px;min-height:49px;padding:12px 15px}.outline{border:1px solid #151611;background:transparent}.cta.dark{background:#171813;color:white}.bottom-action{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,450px);padding:14px 18px max(14px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:12;display:flex;align-items:center;gap:12px}.bottom-action .cta{flex:1}.detail-photo{width:100%;height:217px;border-radius:20px;object-fit:cover}.gallery{position:relative;margin:9px 0 15px}.gallery-count{position:absolute;bottom:9px;right:9px;background:#151515c9;color:white;padding:5px 10px;border-radius:14px;font-size:12px}.detail-title{font-size:33px;margin:8px 0}.features{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:17px 0}.feature{border:1px solid var(--line);border-radius:15px;text-align:center;background:var(--paper);padding:12px 3px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px}.feature strong{font-size:13px}.detailcopy{font-size:14px;line-height:1.5;margin-top:8px}.amountrow{display:flex;justify-content:space-between;align-items:center;gap:9px;font-size:13px;padding:9px 0}.total{background:var(--accent);border-radius:12px;padding:12px;font-weight:800;font-size:15px}.summary-img{width:87px;height:83px;border-radius:12px}.radio{display:flex;align-items:center;gap:10px;width:100%;padding:14px 12px;border-bottom:1px solid var(--line);font-weight:650}.radio:last-child{border-bottom:0}.radio input{accent-color:#a6b600;width:17px;height:17px}.profiletop{padding:24px 0;display:flex;align-items:center;gap:15px}.avatar{width:86px;height:86px;object-fit:cover;border-radius:50%;background:var(--accent)}.hosthero{background:var(--accent);border-radius:21px;padding:20px;position:relative;overflow:hidden;min-height:161px;isolation:isolate}.hosthero img{position:absolute;width:45%;height:95%;object-fit:contain;bottom:0;right:0;z-index:-1;mix-blend-mode:multiply}.hosthero h1{max-width:65%;font-size:30px}.hosthero p{max-width:59%;margin:7px 0 13px;font-size:12px}.hosthero button{background:white;border-radius:22px;padding:10px 15px;font-weight:750}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.stat{text-align:center;padding:13px 4px;border-radius:15px}.stat strong{display:block;font-size:21px;letter-spacing:-1px;margin:6px 0 2px}.stat small{color:var(--muted);font-size:10px}.empty{text-align:center;padding:40px 16px}.empty .ico{width:45px;height:45px;color:#898b75;margin-bottom:16px}.empty p{margin:10px 0 22px}.sheetback{position:fixed;inset:0;background:#18181366;z-index:30;display:flex;align-items:flex-end;justify-content:center}.sheet{width:min(450px,100%);max-height:90dvh;overflow:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:22px 20px 28px;box-shadow:0 -12px 50px #0002}.handle{height:4px;background:#c8c4be;width:36px;border-radius:8px;margin:-8px auto 20px}.toast{position:fixed;z-index:50;bottom:90px;left:50%;transform:translateX(-50%);background:#171813;color:white;padding:12px 20px;border-radius:30px;max-width:90%;box-shadow:0 4px 15px #0002;font-size:13px}.statuspill{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:5px 9px;border:1px solid #dfe5bd;border-radius:12px;font-size:12px;line-height:1.2;background:var(--soft);font-weight:750}.statuspill .ico{width:13px;height:13px}.divider{height:1px;background:var(--line);margin:9px 0}.spacer{height:12px}.bookingcard{padding:14px;margin-bottom:12px}.bookingcard .photo{width:80px;height:70px;border-radius:12px}.bookingcard .cta{min-height:38px;font-size:13px}.subtle{font-size:11px;color:#777}.hide{display:none!important}@media(min-width:600px){.app{min-height:100dvh}.screen{padding-left:22px;padding-right:22px}.hero h1{font-size:40px}}@media(max-width:350px){.screen{padding-left:12px;padding-right:12px}.category{font-size:11px}.hero h1{font-size:30px}.listing h3{font-size:14px}.hero{min-height:190px}}
 
 .listing .listing-open { display: flex; align-items: stretch; gap: 12px; width: 100%; text-align: left; }
 .demo-entry { margin: 14px 0; background: var(--soft); }
@@ -15,9 +19,9 @@
 .journey .cta { margin-top: 14px; }
 .journey-links { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
 .journey-links button { min-height: 34px; }
-.bookingcard .statuspill { display: inline-block; }
-.statuspill.completed { background: #e9edf3; }
-.statuspill.cancelled { background: #f9e6e3; }
+
+.statuspill.completed { background: #eef0ee; border-color: #d9ddda; }
+.statuspill.cancelled { background: #f9e6e3; border-color: #efd3ce; }
 .payment-bkash { color: #d7196a; }
 .payment-nagad { color: #d65400; }
 .booking-meta { margin: 4px 0; }
@@ -100,7 +104,7 @@
 .lending-card{display:grid;grid-template-columns:minmax(0,1fr) 78px 26px;align-items:center;gap:6px;width:100%;padding:11px 11px 11px 13px;text-align:left}
 .lending-copy{display:grid;gap:5px;min-width:0}
 .lending-copy strong{font-size:19px;font-weight:800;letter-spacing:-.04em;line-height:1.06}
-.lending-frequency{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;line-height:1.2;color:var(--ink)}
+.lending-frequency{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;line-height:1.2;color:var(--ink)}
 .lending-card .lending-frequency{width:max-content;max-width:100%;padding:4px 7px;background:var(--soft);border-radius:100px}
 .lending-frequency .ico{width:14px;height:14px}
 .lending-desc{font-size:12px;color:var(--muted);line-height:1.3}
@@ -116,7 +120,14 @@
 .owner-type img{grid-column:1/-1;width:100%;height:67px;object-fit:contain}
 .owner-type strong{font-size:13px;font-weight:750;line-height:1.2}
 .owner-type .ico{height:14px;width:14px}
-.owner-category-line{margin:0 1px 10px}
+.owner-category-line{margin:0 0 10px;flex-wrap:wrap;gap:8px}
+.owner-category-line .category-label{display:inline-flex;align-items:center;align-self:center;gap:6px;background:var(--soft);border:1px solid #e0e6b7;padding:5px 9px;min-height:40px;border-radius:14px;font-size:14px}
+.category-label img{width:30px;height:25px;object-fit:contain}
+.nearby-heading{flex-wrap:wrap}
+.nearby-actions{gap:6px;flex-wrap:wrap}
+.map-caption .action-button{margin-top:6px}
+.journey-links .action-button{min-height:40px}
+.result-location [data-location-label]{min-width:0;overflow-wrap:anywhere}
 .owner-form{display:grid;gap:9px}
 .owner-form>button{margin-top:3px}
 .owner-form button:disabled{opacity:.65;cursor:wait}
@@ -139,13 +150,13 @@
 .owner-profile-summary .row{align-items:flex-start}
 .owner-profile-summary .tileicon{background:var(--accent)}
 .owner-availability-action{padding-top:9px;display:grid;gap:4px}
-.owner-availability-action .link{min-height:37px}
+.owner-availability-action .action-button{justify-self:start}
 .availability-alert{margin:0 0 12px;padding:11px 12px;background:var(--soft);font-size:13px}
 .availability-step{margin:0 0 10px;padding:12px}
 .availability-step h2{margin-bottom:7px}
 .availability-dates,.availability-presets{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .availability-dates input{min-width:130px;width:auto;flex:1;padding:8px;min-height:40px}
-.availability-pill{display:inline-flex;justify-content:center;align-items:center;gap:4px;border:1px solid var(--line);background:var(--paper);border-radius:999px;min-height:40px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.availability-pill{display:inline-flex;justify-content:center;align-items:center;gap:4px;border:1px solid var(--line);background:var(--paper);border-radius:999px;min-height:40px;padding:6px 10px;font-size:13px;font-weight:700;white-space:nowrap}
 .availability-pill .ico{width:15px;height:15px}
 .availability-pill:disabled{color:var(--muted);background:var(--bg);cursor:default}
 .availability-pill[aria-pressed="true"],.availability-pill:has(:checked){background:var(--accent);border-color:var(--accent)}
@@ -365,7 +376,7 @@ const cats = () => `<div class="categories">${spaceTypes.map(type => `
     <img src="${categoryIcons[type]}" alt=""><span>${type}</span>
   </button>`).join('')}</div>`;
 const searchbar=(q='')=>`<form class="search" onsubmit="doSearch(event)">${I('search')}<input aria-label="Search for a space" name="q" placeholder="Search for a space" value="${esc(q)}"><button type="button" class="filter" onclick="filters()" aria-label="Filters">${I('filter')}</button></form>`;
-function home(){return `${head()}<button class="location" onclick="locationSheet()">${I('pin')}<span class="location-label" data-location-label>${esc(searchLocationLabel())}</span>${I('down')}</button><div class="hero">${pic('hero')}<h1>Space that<br>moves your<br><span class="mark">business</span></h1><p>Find parking, storage and logistics spaces in one place.</p></div>${searchbar()}${demoEntry()}${cats()}<p class="tiny muted category-art-credit">Category icons are AI-generated.</p><button class="host-strip" onclick="go('host')">${I('warehouse')}<span>Have a space? List it on Spotto</span>${I('right')}</button><div class="card"><button class="menu" onclick="go('bookings')"><span class="tileicon">${I('calendar')}</span><div class="grow"><h3>Manage Your Bookings</h3><p class="muted">View, modify or extend reservations</p></div>${I('right')}</button></div><section class="section"><div class="section-title"><h2>Nearby Spaces</h2><div class="row"><button class="link" onclick="openMap()">Map view</button><button class="link" onclick="searchCategory('All')">See All</button></div></div><div id="nearby-list">${nearbyListings().map(card).join('')}</div></section>`}
+function home(){return `${head()}<button class="location" onclick="locationSheet()">${I('pin')}<span class="location-label" data-location-label>${esc(searchLocationLabel())}</span>${I('down')}</button><div class="hero">${pic('hero')}<h1>Space that<br>moves your<br><span class="mark">business</span></h1><p>Find parking, storage and logistics spaces in one place.</p></div>${searchbar()}${demoEntry()}${cats()}<p class="tiny muted category-art-credit">Category icons are AI-generated.</p><button class="host-strip" onclick="go('host')">${I('warehouse')}<span>Have a space? List it on Spotto</span>${I('right')}</button><div class="card"><button class="menu" onclick="go('bookings')"><span class="tileicon">${I('calendar')}</span><div class="grow"><h3>Manage Your Bookings</h3><p class="muted">View, modify or extend reservations</p></div>${I('right')}</button></div><section class="section"><div class="section-title nearby-heading"><h2>Nearby Spaces</h2><div class="row nearby-actions"><button class="action-button" onclick="openMap()">${I('map')} Map view</button><button class="action-button accent-action" onclick="searchCategory('All')">See All ${I('right')}</button></div></div><div id="nearby-list">${nearbyListings().map(card).join('')}</div></section>`}
 function demoEntry() {
   return `<div class="card demo-entry">
     <button class="menu" onclick="go('demo')">
@@ -445,8 +456,8 @@ function enterpriseDemo() {
       <div class="spacer"></div>
       <button class="cta" onclick="setEnterpriseStep(${(index + 1) % enterpriseSteps.length})">${unclear ? 'Retry with clear sample' : step.action} ${I('right')}</button>
       <div class="journey-links">
-        ${step.scan && !unclear ? '<button class="link" onclick="showUnclearPlate()">Try an unreadable plate</button>' : ''}
-        ${index > 0 ? `<button class="link" onclick="setEnterpriseStep(${index - 1})">Previous step</button>` : ''}
+        ${step.scan && !unclear ? '<button class="action-button accent-action" onclick="showUnclearPlate()">Try an unreadable plate</button>' : ''}
+        ${index > 0 ? `<button class="action-button" onclick="setEnterpriseStep(${index - 1})">${I('back')} Previous step</button>` : ''}
       </div>
     </div>`;
 }
@@ -530,7 +541,7 @@ function roleDashboard() {
   }
   return `${head(true)}
     <div class="pagehead"><h1>Normal user</h1><p class="muted">Choose from the slots owners have approved.</p></div>
-    <div class="journey-links"><button class="link" onclick="go('rolePicker')">Switch demo profile</button></div>
+    <div class="journey-links"><button class="action-button" onclick="go('rolePicker')">${I('user')} Switch demo profile</button></div>
     <div class="spacer"></div>${renterDemo()}`;
 }
 
@@ -544,7 +555,7 @@ function ownerProfile() {
     <form onsubmit="saveOwnerName(event)">
       <label class="fieldlabel" for="owner-profile-name">Display name</label>
       <input class="field" id="owner-profile-name" name="name" required maxlength="60" value="${esc(providerDemo.ownerName || '')}">
-      <div class="journey-links"><button class="link">Save name</button></div>
+      <div class="journey-links"><button class="action-button">${I('check')} Save name</button></div>
     </form>
   </div>
   <div class="section card">
@@ -568,7 +579,7 @@ function linkGateSheet() {
     <label class="fieldlabel" for="gate-link-code">Gate sticker code</label>
     <input class="field" id="gate-link-code" name="code" required autocomplete="off">
     <div class="journey-links">${demoFacilities.map((facility, index) =>
-      `<button class="link" type="button" onclick="sampleGateCode(${index})">Sample scan · ${facility}</button>`).join('')}</div>
+      `<button class="action-button" type="button" onclick="sampleGateCode(${index})">${I('pin')} Sample scan · ${facility}</button>`).join('')}</div>
     <div class="spacer"></div><button class="cta">Confirm gate link</button>
   </form>`);
 }
@@ -588,7 +599,7 @@ function linkDemoGate(event) {
   const facilityLabel = document.getElementById('owner-linked-facility');
   if (facilityLabel) {
     facilityLabel.textContent = 'Linked facility · ' + ownerLinkedFacility();
-    document.getElementById('owner-gate-link').textContent = 'Change link';
+    document.querySelector('#owner-gate-link span').textContent = 'Change link';
   } else render();
   showToast('Gate linked for new listings');
 }
@@ -597,7 +608,7 @@ function ownerManagement() {
   const monthly = ownerMonthlyListings();
   const timed = providerDemo.resources;
   return `<section>
-    <div class="owner-section-title row between"><h2>Hourly &amp; appointments</h2><button class="link" onclick="setOwnerTab('home')">Add a space</button></div>
+    <div class="owner-section-title row between"><h2>Hourly &amp; appointments</h2><button class="action-button" onclick="setOwnerTab('home')">${I('plus')} Add a space</button></div>
     ${timed.map(ownerResourceCard).join('') ||
       '<div class="card pad"><p class="muted">Add an hourly or appointment listing to set your available slots.</p></div>'}
   </section>
@@ -704,8 +715,9 @@ function ownerSetup() {
     ${!current ? `<div class="owner-section-title"><h2>Space category</h2></div>
       <div class="owner-type-grid">${kind.types.map(type => `<button class="card owner-type" onclick="chooseOwnerCategory('${type}')">
         <img src="${categoryIcons[type]}" alt=""><strong>${type}</strong>${I('right')}</button>`).join('')}</div>`
-    : `<div class="row between owner-category-line"><span class="tag">${current}</span>
-      ${editing ? '' : '<button class="link" onclick="chooseOwnerCategory(null)">Change category</button>'}</div>
+    : `<div class="row between owner-category-line">
+      <span class="tag category-label"><img src="${categoryIcons[current]}" alt="">${current}</span>
+      ${editing ? '' : `<button class="action-button accent-action" onclick="chooseOwnerCategory(null)">${I('edit')} Change category</button>`}</div>
       ${ownerSetupForm(current, mode, kind, editing)}`}`;
 }
 
@@ -728,7 +740,7 @@ function ownerSetupForm(type, mode, kind, listing) {
       : `<label class="fieldlabel" for="owner-listing-size">Space or capacity</label>
         <input class="field" id="owner-listing-size" name="size" required maxlength="80" placeholder="e.g. 1 bay or 4 pallets">
         <div class="owner-gate-line"><div>${I('pin')} <span id="owner-linked-facility">${ownerLinkedFacility() ? 'Linked facility · ' + esc(ownerLinkedFacility()) : 'Link the facility where renters arrive.'}</span></div>
-          <button type="button" class="link" id="owner-gate-link" onclick="linkGateSheet()">${ownerLinkedFacility() ? 'Change link' : 'Link gate by sticker'}</button></div>`}
+          <button type="button" class="action-button" id="owner-gate-link" onclick="linkGateSheet()">${I('pin')} <span>${ownerLinkedFacility() ? 'Change link' : 'Link gate by sticker'}</span></button></div>`}
     </section>
     <section class="card pad">
       <h2 class="owner-field-heading">${I('plus')} Listing photo</h2>
@@ -850,8 +862,8 @@ function monthlyOwnerCard(listing) {
       </div>
     </div>
     <div class="journey-links">${statusPill(listing.archived ? 'Paused' : 'Published')}
-      <button class="link" onclick="openOwnerSetup('monthly', ${listing.id})">Edit listing</button>
-      <button class="link" onclick="toggleMonthlyListing(${listing.id})">${listing.archived ? 'Resume' : 'Pause listing'}</button>
+      <button class="action-button" onclick="openOwnerSetup('monthly', ${listing.id})">${I('edit')} Edit listing</button>
+      <button class="action-button" onclick="toggleMonthlyListing(${listing.id})">${I(listing.archived ? 'right' : 'clock')} ${listing.archived ? 'Resume' : 'Pause listing'}</button>
     </div>
   </article>`;
 }
@@ -885,15 +897,15 @@ function ownerResourceCard(resource) {
     <div class="spacer"></div>
     ${statusPill(resource.archived ? 'Archived' : open.length ? 'Bookable' : resource.signal ? 'Waiting for owner consent' : 'Private')}
     <div class="journey-links">
-      ${resource.archived ? `<button class="link" onclick="toggleDemoArchive(${resource.id})">Restore listing</button>` : `
-        <button class="link" onclick="editDemoRate(${resource.id})">Edit rate</button>
-        <button class="link" onclick="toggleDemoArchive(${resource.id})">Archive listing</button>`}
+      ${resource.archived ? `<button class="action-button" onclick="toggleDemoArchive(${resource.id})">${I('back')} Restore listing</button>` : `
+        <button class="action-button" onclick="editDemoRate(${resource.id})">${I('edit')} Edit rate</button>
+        <button class="action-button" onclick="toggleDemoArchive(${resource.id})">${I('saved')} Archive listing</button>`}
     </div>
     ${resource.archived ? '' : `
       ${open.length ? `<p class="small muted">Next · ${ownerDateLabel(open[0].date)} · ${demoSlotLabel(open[0].slot)} · ${open.length} open</p>` : ''}
       <div class="owner-availability-action">
         <button class="cta" onclick="openAvailability(${resource.id})">${I('calendar')} Set availability</button>
-        <button class="link" onclick="signalDemoVacancy(${resource.id})">Try a vacancy alert</button>
+        <button class="action-button" onclick="signalDemoVacancy(${resource.id})">${I('bell')} Try a vacancy alert</button>
       </div>`}
   </article>`;
 }
@@ -1042,7 +1054,7 @@ function ownerAvailability() {
       <p class="small muted" id="availability-message" role="status"></p>
     </div>
     <div class="card availability-review">
-      <div class="row between"><h2>Review availability</h2><button class="link availability-clear" onclick="clearAvailabilityDraft()">Clear</button></div>
+      <div class="row between"><h2>Review availability</h2><button class="action-button availability-clear" onclick="clearAvailabilityDraft()">${I('close')} Clear</button></div>
       <p class="small" id="availability-summary" aria-live="polite">${availabilitySummary(draft)}</p>
       <p class="small" id="availability-estimate">Potential gross · ${fmt(draft.slots.size * resource.rate)}</p>
     </div>
@@ -1143,7 +1155,7 @@ function renterDemo() {
       return `<article class="card pad bookingcard"><h3>${esc(resource.name)}</h3>
         <p class="small muted">${esc(resource.facility)} · ${ownerDateLabel(booking.date)} · ${demoSlotLabel(booking.slot)} · ${booking.ref} · ${fmt(booking.rate)}</p>
         ${statusPill(booking.status)}
-        <div class="journey-links"><button class="link" onclick="showStickerPass('${booking.ref}')">Show gate pass</button></div>
+        <div class="journey-links"><button class="action-button" onclick="showStickerPass('${booking.ref}')">${I('shield')} Show gate pass</button></div>
       </article>`;
     }).join('')}` : ''}`;
 }
@@ -1190,7 +1202,7 @@ function gateDisplay() {
       <img class="guard-qr" src="${demoGateQr[index]}" alt="Demo QR sticker for ${esc(facility)}" width="160" height="160">
       <p class="small muted">Gate ID · <b>${demoLinkCodes[index]}</b></p>
     </details>
-    <div class="journey-links"><button class="link" onclick="back()">Exit gate display</button></div>`;
+    <div class="journey-links"><button class="action-button" onclick="back()">${I('back')} Exit gate display</button></div>`;
 }
 
 function showStickerPass(ref) {
@@ -1271,7 +1283,7 @@ function demo() {
         <p class="muted">Compare nearby spaces by type, price and distance. Open a listing, save it or try checkout.</p>
       </div></div>
       <button class="cta" onclick="searchCategory('All')">Browse spaces ${I('right')}</button>
-      <div class="journey-links"><button class="link" onclick="findHourlyParking()">Find hourly parking</button></div>
+      <div class="journey-links"><button class="action-button" onclick="findHourlyParking()">${I('search')} Find hourly parking</button></div>
     </article>
     <article class="card pad journey">
       <div class="row"><span class="tileicon">${I('calendar')}</span><div class="grow">
@@ -1280,9 +1292,9 @@ function demo() {
       </div></div>
       <button class="cta" onclick="go('bookings')">View my bookings ${I('right')}</button>
       <div class="journey-links">
-        <button class="link" onclick="go('saved')">Saved spaces</button>
-        <button class="link" onclick="go('payments')">Payment history</button>
-        <button class="link" onclick="go('profile')">My profile</button>
+        <button class="action-button" onclick="go('saved')">${I('saved')} Saved spaces</button>
+        <button class="action-button" onclick="go('payments')">${I('card')} Payment history</button>
+        <button class="action-button" onclick="go('profile')">${I('user')} My profile</button>
       </div>
     </article>
     <article class="card pad journey">
@@ -1292,8 +1304,8 @@ function demo() {
       </div></div>
       <button class="cta" onclick="go('host')">Open host dashboard ${I('right')}</button>
       <div class="journey-links">
-        <button class="link" onclick="go('add')">List a space</button>
-        <button class="link" onclick="go('operations')">Try facility operations</button>
+        <button class="action-button" onclick="go('add')">${I('plus')} List a space</button>
+        <button class="action-button" onclick="go('operations')">${I('warehouse')} Try facility operations</button>
       </div>
     </article>`;
 }
@@ -1331,7 +1343,7 @@ function results() {
   return `${head(true)}
     <div class="pagehead">
       <h1>${state.category === 'All' ? 'Find a space' : state.category === 'Warehouse' ? 'Warehouses' : state.category} <span class="mark">nearby</span></h1>
-      <button class="link result-location" onclick="locationSheet()">${I('pin')} <span data-location-label>${esc(searchLocationLabel())}</span> ${I('down')}</button>
+      <button class="action-button result-location" onclick="locationSheet()">${I('pin')} <span data-location-label>${esc(searchLocationLabel())}</span> ${I('down')}</button>
     </div>
     ${searchbar(state.query)}
     <div class="row">
@@ -1360,7 +1372,7 @@ function mapResults(matches) {
   const missing = matches.length - listings.length;
   return `${head(true)}
     <div class="pagehead row between map-heading">
-      <div class="grow"><h1>Explore the map</h1><p class="small muted">${listings.length} mapped ${listings.length === 1 ? 'space' : 'spaces'} · Dhaka area</p><button class="link result-location" onclick="locationSheet()">${I('pin')} <span data-location-label>${esc(searchLocationLabel())}</span> ${I('down')}</button></div>
+      <div class="grow"><h1>Explore the map</h1><p class="small muted">${listings.length} mapped ${listings.length === 1 ? 'space' : 'spaces'} · Dhaka area</p><button class="action-button result-location" onclick="locationSheet()">${I('pin')} <span data-location-label>${esc(searchLocationLabel())}</span> ${I('down')}</button></div>
       <button class="chip row view-toggle" onclick="setMapView(false)">${I('list')} List view</button>
     </div>
     ${searchbar(state.query)}
@@ -1386,7 +1398,7 @@ function mapResults(matches) {
       : '<div class="card pad"><h2>No spaces on this map</h2><p class="small muted">Try another category or search.</p></div>'}
     </div>
     <p class="map-caption small muted">Demo pin locations are approximate.</p>
-    ${missing ? `<p class="map-caption small muted">${missing} ${missing === 1 ? 'space has' : 'spaces have'} no map location. <button class="link" onclick="setMapView(false)">Open list view</button></p>` : ''}`;
+    ${missing ? `<p class="map-caption small muted">${missing} ${missing === 1 ? 'space has' : 'spaces have'} no map location. <button class="action-button" onclick="setMapView(false)">${I('list')} Open list view</button></p>` : ''}`;
 }
 
 function openMap() {
@@ -1613,7 +1625,7 @@ function hourlyBookingFields(listing) {
     </div>
     <label class="fieldlabel" for="booking-hour-slot">Start time</label>
     <select class="field" id="booking-hour-slot" onchange="state.time=this.value">${hourlySlotOptions(listing)}</select>
-    <div class="journey-links"><button class="link" onclick="suggestHourlySlot()">Find next available slot</button></div>
+    <div class="journey-links"><button class="action-button" onclick="suggestHourlySlot()">${I('calendar')} Find next available slot</button></div>
     <label class="fieldlabel" for="booking-plate">Vehicle registration</label>
     <input class="field" id="booking-plate" maxlength="32" value="${esc(state.plate)}" placeholder="e.g. DHAKA METRO 12-3456" oninput="state.plate=this.value">
     <p class="small muted" style="margin-top:9px">${esc(listing.hourly.vehicle)} · Show the booking pass at the gate.</p>`;
@@ -1725,7 +1737,8 @@ function bookingPrice(listing) {
 }
 function statusPill(status) {
   const style = status === CANCELLED ? 'cancelled' : status === COMPLETED ? 'completed' : '';
-  return `<span class="statuspill ${style}">${esc(status)}</span>`;
+  const confirmed = [CONFIRMED, COMPLETED, 'Confirmed', 'Bookable', 'Published', 'Entry approved', 'Checked in', 'Entered'].includes(status);
+  return `<span class="statuspill ${style}">${confirmed ? I('check') : ''}${esc(status)}</span>`;
 }
 
 function bookings() {
@@ -1796,7 +1809,7 @@ function host() {
         </div>
         <div class="grid2 listing-actions">
           <button class="cta outline" onclick="openDetail(${listing.id})">View listing</button>
-          <button class="cta" onclick="editListing(${listing.id})">Edit listing</button>
+          <button class="cta" onclick="editListing(${listing.id})">${I('edit')} Edit listing</button>
         </div>
       </article>`).join('')}
     </section>
@@ -1841,7 +1854,7 @@ function operations() {
         <input class="field" id="gate-plate" name="plate" required>
         <label class="fieldlabel" for="gate-time">Demo gate time (Dhaka)</label>
         <input class="field" id="gate-time" name="time" type="datetime-local" value="${dhakaTime()}" required>
-        ${next ? `<div class="journey-links"><button type="button" class="link" onclick="fillGateDemo('${next.ref}')">Load a demo arrival</button></div>` : ''}
+        ${next ? `<div class="journey-links"><button type="button" class="action-button" onclick="fillGateDemo('${next.ref}')">${I('truck')} Load a demo arrival</button></div>` : ''}
         <div class="spacer"></div><button class="cta">Verify booking</button>
       </form>
     </section>
@@ -2267,14 +2280,14 @@ function confirmBooking() {
   state.page = 'bookings';
   render(true);
   const hostLink = state.own.some(item => item.id === listing.id) ?
-    `<button class="link" onclick="closeSheet();go('host')">View as host</button>` : '';
+    `<button class="action-button" onclick="closeSheet();go('host')">${I('warehouse')} View as host</button>` : '';
   sheet('Booking confirmed!', `<div class="card pad">
     <h2>${esc(listing.name)}</h2>
     <div class="amountrow"><span>Reference</span><b>${ref}</b></div>
     <p class="muted small">No real payment was made.</p>
     <div class="spacer"></div><button class="cta" onclick="closeSheet()">View my bookings</button>
     ${listing.hourly || hostLink ? `<div class="journey-links">
-      ${listing.hourly ? `<button class="link" onclick="bookingInfo('${ref}')">View entry pass</button>` : ''}${hostLink}</div>` : ''}
+      ${listing.hourly ? `<button class="action-button" onclick="bookingInfo('${ref}')">${I('shield')} View entry pass</button>` : ''}${hostLink}</div>` : ''}
   </div>`);
 }
 function bookingInfo(ref) {
