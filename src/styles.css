@@ -220,6 +220,19 @@
 .role-options .tileicon { background: var(--accent); }
 .role-options .grow > span { display: block; margin-top: 3px; }
 
+.camera-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.camera-card { display: flex; flex-direction: column; gap: 8px; }
+.camera-card .journey-links { margin-top: auto; padding-top: 6px; }
+.vacancy-review { display: grid; gap: 16px; }
+.vacancy-review h2 { margin: 8px 0 4px; }
+.vacancy-review p + p { margin-top: 10px; }
+.vacancy-preview { display: grid; place-items: center; gap: 6px; padding: 16px; border-radius: 14px; background: var(--soft); }
+.vacancy-frame {
+  position: relative; display: grid; place-items: center; width: 100%; min-height: 148px; border-radius: 9px;
+  background: repeating-linear-gradient(90deg, transparent 0 39px, #ffffff20 40px 41px), #596052;
+}
+.vacancy-space { width: 62%; height: 64%; min-height: 92px; border: 2px dashed #f0fd5b; border-radius: 6px; background: #f0fd5b1f; }
+
 @media (min-width: 600px) {
   .status { display: none; }
   .screen { min-width: 0; width: 100%; padding-inline: clamp(24px, 4vw, 56px); }
@@ -258,6 +271,8 @@
   .bottom-action { width: min(100%, 960px); padding-inline: clamp(24px, 4vw, 56px); }
   .detail-photo { height: clamp(265px, 40vw, 425px); }
   .map-panel { height: clamp(320px, 56dvh, 580px); }
+  .vacancy-review { grid-template-columns: minmax(180px, 2fr) minmax(0, 3fr); align-items: start; }
+  .vacancy-frame { min-height: 188px; }
 }
 
 @media (min-width: 900px) {

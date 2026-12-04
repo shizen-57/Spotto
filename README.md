@@ -17,6 +17,7 @@ npm run dev
 
 - **Continue as renter** opens Spotto’s original home screen. Search and filter listings, switch between list and illustrative map views, save spaces, and try the booking, payment, and profile screens.
 - **Continue as owner** opens the owner workspace. Create a timed rental, appointment, or flexible lease, link a sample facility gate, publish availability, and review listings and gate activity in **Management**.
+- **Management → Camera vacancy alerts** lets an owner link a sample CCTV camera for a loading bay, garage, or fulfilment hub. **Simulate vacancy** adds an in-app notification. Review it and publish selected times, or dismiss it. This flow uses fixture data and browser-local state.
 - **Explore the demo → Start enterprise walkthrough** follows one truck from dock availability through booking, plate review, and check-out. Try the unreadable plate to exercise manual verification, or restart the walkthrough from the completed visit.
 - To try a shared booking across workspaces, publish time for a **Scheduled appointment → Loading Bay** as owner. In **Profile → Switch demo profile**, continue as renter and find the published bay, or open **Explore the demo → Book an approved slot**. Book a window using a fictional plate, request check-in from the gate pass, then open the relevant gate display to verify entry and departure.
 

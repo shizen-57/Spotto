@@ -1,9 +1,11 @@
 import { A, categoryIcons } from "./images.js";
+import { sampleCameras } from './vacancy.js';
 
 const paths={home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/>',saved:'<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1z"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/>',down:'<path d="m6 9 6 6 6-6"/>',right:'<path d="m9 6 6 6-6 6"/>',back:'<path d="m12 5-7 7 7 7M5 12h15"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',filter:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="17" r="2" fill="currentColor"/>',heart:'<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>',warehouse:'<path d="m2 9 10-6 10 6v12H2zM7 21V11h10v10M7 15h10M7 18h10"/>',box:'<path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7 4.5l10 5"/>',size:'<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>',height:'<path d="M12 3v18m-5-5 5 5 5-5M7 8l5-5 5 5"/>',bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',shield:'<path d="m12 2 9 4v6c0 6-9 10-9 10s-9-4-9-10V6zM8 12l3 3 5-6"/>',truck:'<path d="M2 5h13v12H2zM15 9h4l3 4v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',card:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="m9 3 6 0 1 3 3 1 2 5-2 4-3 1-1 4H9l-1-4-3-1-2-4 2-5 3-1z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 1-1 2-1 3M12 18h.01"/>',logout:'<path d="M10 3H4v18h6M9 12h12m-4-4 4 4-4 4"/>',plus:'<path d="M12 5v14M5 12h14"/>',coins:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v5c0 4 16 4 16 0V5M4 10v5c0 4 16 4 16 0v-5M4 15v4c0 4 16 4 16 0v-4"/>',check:'<path d="m5 12 4 4L19 6"/>',share:'<path d="M12 15V3m-4 4 4-4 4 4M5 10H3v11h18V10h-2"/>',edit:'<path d="m4 16 12-12 4 4L8 20H4z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',wifi:'<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M9 16a5 5 0 0 1 6 0M12 20h.01"/>',signal:'<path d="M4 20v-4M9 20v-8M14 20V8M19 20V3" stroke-width="3"/>',battery:'<rect x="2" y="6" width="18" height="12" rx="2"/><path d="M22 10v4"/><rect x="4" y="8" width="14" height="8" fill="currentColor" stroke="none"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'};
 const I=(n)=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${paths[n]||paths.box}</svg>`;
 const logo=`<svg viewBox="0 0 32 40" aria-hidden="true"><path fill="currentColor" d="M16 1C7 1 1 8 1 16c0 8 8 16 11 19l4-5-5-6C8 20 7 18 7 15a9 9 0 0 1 18 0c0 3-1 5-4 9l-5 6 4 5c3-3 11-11 11-19C31 8 25 1 16 1Z"/><path fill="currentColor" d="m16 29 6 6-6 5-6-5z"/></svg>Spotto`;
 Object.assign(paths, {
+  camera: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" stroke-width="2"/>',
   center: '<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>',
   minus: '<path d="M5 12h14"/>'
@@ -112,7 +114,7 @@ const demoCoordinates = {
   101: [23.8714, 90.4004], 102: [23.8810, 90.3708]
 };
 
-const providerDemo = { role: 'user', resources: [], appointments: [] };
+const providerDemo = { role: 'user', resources: [], appointments: [], linkedCameras: {}, vacancyAlerts: [] };
 
 const state = {
   page: 'rolePicker', workspace: null, category: 'All', query: '', sort: 'Recommended', location: 'Uttara, Dhaka', locationPoint: null,
@@ -150,8 +152,8 @@ try {
 
 function persist() {
   const { saved, bookings, own, profile, location, locationPoint } = state;
-  const { resources, appointments, ownerFacility, ownerName } = providerDemo;
-  const provider = { resources, appointments, ownerFacility, ownerName };
+  const { resources, appointments, ownerFacility, ownerName, linkedCameras, vacancyAlerts } = providerDemo;
+  const provider = { resources, appointments, ownerFacility, ownerName, linkedCameras, vacancyAlerts };
   try {
     localStorage.setItem('spotto-demo', JSON.stringify({ version: 2, saved, bookings, own, profile, location, locationPoint, provider }));
   } catch {}
@@ -163,7 +165,14 @@ const all=()=>[...base,...state.own.filter(listing => !listing.archived), ...pro
   .filter(resource => bookableDemoSlots(resource).length).map(timedMarketplaceListing)];
 const listingImage = key => /^data:image\/(webp|png|jpeg);base64,/.test(key || '') ? key : A[key] || A.warehouse;
 const pic=(key,cls='')=>`<img class="${cls}" src="${esc(listingImage(key))}" alt="">`;
-const head=(back=false,extra='')=>`<header class="top"><div class="row">${back?`<button aria-label="Go back" data-spotto-click="back()">${I('back')}</button>`:''}<button class="brand" data-spotto-click="openWorkspace()" aria-label="Spotto home">${logo}</button></div>${extra||`<button class="circle" aria-label="Notifications" data-spotto-click="go('notifications')">${I('bell')}</button>`}</header>`;
+function head(back = false, extra = '') {
+  const pending = state.workspace === 'owner' ? pendingVacancyCount() : 0;
+  const label = pending ? `Notifications, ${pending} vacancy ${pending === 1 ? 'alert' : 'alerts'} to review` : 'Notifications';
+  return `<header class="top"><div class="row">${back ? `<button aria-label="Go back" data-spotto-click="back()">${I('back')}</button>` : ''}
+    <button class="brand" data-spotto-click="openWorkspace()" aria-label="Spotto home">${logo}</button></div>
+    ${extra || `<button class="circle" aria-label="${label}" data-spotto-click="go('notifications')">${I('bell')}${pending ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>`}
+  </header>`;
+}
 const menu=(ic,title,sub,action)=>`<button class="menu" data-spotto-click="${action}">${I(ic)}<div class="grow"><h3>${title}</h3>${sub?`<p class="muted">${sub}</p>`:''}</div>${I('right')}</button>`;
 function timedMarketplaceListing(resource) {
   if (!resource) return undefined;
@@ -497,6 +506,7 @@ function ownerManagement() {
   const monthly = ownerMonthlyListings();
   const timed = providerDemo.resources;
   return `<div class="card">
+    ${cameraManagementEntry()}
     ${menu('shield', 'Facility operations', 'Verify check-in, check-out and recent visits', "go('operations')")}
     ${menu('warehouse', 'Host dashboard', 'Manage listings and incoming reservations', "go('host')")}
     </div><section class="section">
@@ -511,6 +521,129 @@ function ownerManagement() {
 
 function demoResource(id) {
   return providerDemo.resources.find(resource => resource.id === id);
+}
+
+function pendingVacancyCount() {
+  return providerDemo.vacancyAlerts.filter(alert => alert.status === 'pending').length;
+}
+
+function cameraManagementEntry() {
+  const pending = pendingVacancyCount();
+  const detail = pending ? `${pending} ${pending === 1 ? 'alert' : 'alerts'} to review` : 'Link a sample CCTV camera and preview a vacancy alert';
+  return menu('bell', 'Camera vacancy alerts', detail, "go('ownerCameras')");
+}
+
+function ownerCameras() {
+  return `${head(true)}
+    <div class="pagehead"><h1>Camera vacancy alerts</h1>
+      <p class="muted">Round 1 simulation · Preview how a facility CCTV camera could flag a vacant space for review.</p>
+    </div>
+    <div class="camera-grid">${sampleCameras.map(camera => {
+      const linked = providerDemo.linkedCameras[camera.id];
+      const pending = providerDemo.vacancyAlerts.find(alert => alert.cameraId === camera.id && alert.status === 'pending');
+      return `<article class="card pad camera-card">
+        <div class="row between">
+          <span class="tileicon">${I('camera')}</span>
+          ${statusPill(linked ? 'Linked in demo' : 'Link available')}
+        </div>
+        <h2>${camera.name}</h2><p class="muted small">${demoFacilities[camera.facilityIndex]} · ${camera.camera}</p>
+        <div class="journey-links">${!linked
+          ? `<button class="cta" data-spotto-click="linkSampleCamera(${camera.id})">Link sample camera</button>`
+          : pending
+            ? `<button class="cta" data-spotto-click="openVacancyAlert(${pending.id})">Review vacancy alert</button>`
+            : `<button class="cta" data-spotto-click="simulateVacancy(${camera.id})">Simulate vacancy</button>`}</div>
+      </article>`;
+    }).join('')}</div>
+    <div class="journey-links"><button class="action-button" data-spotto-click="go('notifications')">${I('bell')} View notifications${pendingVacancyCount() ? ` (${pendingVacancyCount()})` : ''}</button></div>`;
+}
+
+function linkSampleCamera(id) {
+  if (state.workspace !== 'owner' || !sampleCameras.some(camera => camera.id === id) || providerDemo.linkedCameras[id]) return;
+  providerDemo.linkedCameras[id] = {};
+  persist();
+  render();
+  showToast('Sample camera linked');
+}
+
+function simulateVacancy(id) {
+  if (state.workspace !== 'owner' || !providerDemo.linkedCameras[id] ||
+      providerDemo.vacancyAlerts.some(alert => alert.cameraId === id && alert.status === 'pending')) return;
+  const nextId = (providerDemo.vacancyAlerts[0]?.id ?? 0) + 1;
+  providerDemo.vacancyAlerts.unshift({ id: nextId, cameraId: id, time: dhakaTime(Date.now()), status: 'pending' });
+  persist();
+  go('notifications');
+  showToast('Sample vacancy alert received');
+}
+
+function vacancyAlertStatus(alert) {
+  if (alert.status === 'published') return 'Availability published';
+  if (alert.status === 'dismissed') return 'Dismissed';
+  return 'Review needed';
+}
+
+function vacancyAlertList() {
+  return `<section class="section" aria-labelledby="vacancy-alert-heading">
+    <div class="section-title"><h2 id="vacancy-alert-heading">Camera vacancy alerts</h2></div>
+    <div class="card">${providerDemo.vacancyAlerts.length ? providerDemo.vacancyAlerts.map(alert => {
+      const camera = sampleCameras.find(item => item.id === alert.cameraId);
+      return menu('bell', camera.name + ' may be vacant', vacancyAlertStatus(alert) + ' · ' + alert.time.replace('T', ' · ') + ' Dhaka time', `openVacancyAlert(${alert.id})`);
+    }).join('') : '<p class="pad muted">No vacancy alerts yet. Link a sample camera to try the flow.</p>'}</div>
+    <div class="journey-links"><button class="action-button" data-spotto-click="go('ownerCameras')">Manage sample cameras</button></div>
+  </section>`;
+}
+
+function openVacancyAlert(id) {
+  if (state.workspace !== 'owner' || !providerDemo.vacancyAlerts.some(alert => alert.id === id)) return;
+  state.vacancyAlertId = id;
+  go('ownerVacancy');
+}
+
+function ownerVacancy() {
+  const alert = providerDemo.vacancyAlerts.find(item => item.id === state.vacancyAlertId);
+  if (!alert) return ownerCameras();
+  const camera = sampleCameras.find(item => item.id === alert.cameraId);
+  const resource = demoResource(providerDemo.linkedCameras[camera.id]?.resourceId);
+  return `${head(true)}
+    <div class="pagehead"><h1>Review vacancy alert</h1><p class="muted">${camera.name} · ${demoFacilities[camera.facilityIndex]}</p></div>
+    <div class="card pad vacancy-review">
+      <div class="vacancy-preview">
+        <div class="vacancy-frame" role="img" aria-label="Illustration of an empty monitored area">
+          <span class="vacancy-space" aria-hidden="true"></span>
+        </div>
+        <span class="tag">Illustrated camera preview</span>
+      </div>
+      <div>
+        ${statusPill(vacancyAlertStatus(alert))}
+        <h2>Possible vacancy</h2>
+        <p class="small muted">${camera.camera} · ${alert.time.replace('T', ' · ')} Dhaka time · Simulated</p>
+        <p>Check the space and any internal reservations before offering it to renters.</p>
+        <div class="amountrow"><span>Sample hourly rate</span><b>${fmt(resource ? hourlyRate(resource) : camera.ratePerHour)}</b></div>
+        ${alert.status === 'pending' ? `<div class="journey-links">
+          <button class="cta" data-spotto-click="chooseVacancyTimes(${alert.id})">Choose times to list</button>
+          <button class="action-button" data-spotto-click="dismissVacancy(${alert.id})">${resource ? 'Dismiss alert' : 'Keep space private'}</button>
+        </div>` : `<div class="journey-links"><button class="action-button" data-spotto-click="go('notifications')">Back to notifications</button></div>`}
+      </div>
+    </div>`;
+}
+
+function chooseVacancyTimes(id) {
+  if (state.workspace !== 'owner') return;
+  const alert = providerDemo.vacancyAlerts.find(item => item.id === id && item.status === 'pending');
+  if (!alert) return;
+  const resource = demoResource(providerDemo.linkedCameras[alert.cameraId]?.resourceId);
+  if (resource?.archived) return showToast('Restore the listing in Management before adding times');
+  providerDemo.availability = { ...newAvailabilityDraft(resource), vacancyAlertId: id };
+  go('ownerAvailability');
+}
+
+function dismissVacancy(id) {
+  if (state.workspace !== 'owner') return;
+  const alert = providerDemo.vacancyAlerts.find(item => item.id === id && item.status === 'pending');
+  if (!alert) return;
+  alert.status = 'dismissed';
+  persist();
+  render();
+  showToast('Vacancy alert dismissed');
 }
 
 const lendingKinds = {
@@ -573,6 +706,7 @@ function ownerDemo() {
         </button>`).join('')}</div>
     <p class="tiny muted art-note">Category illustrations are AI-generated.</p>
     </section>
+    <div class="card section">${cameraManagementEntry()}</div>
     ${demoEntry()}
   </div>`;
 }
@@ -758,8 +892,7 @@ async function saveOwnerListing(event) {
   } else {
     providerDemo.resources.push({
       id: providerDemo.resources.length + 1, name, size, type, facility, detail, mode,
-      ratePerHour: rate, photo: image,
-      signal: false, schedule
+      ratePerHour: rate, photo: image, schedule
     });
   }
   persist();
@@ -807,7 +940,7 @@ function ownerResourceCard(resource) {
   return `<article class="card pad owner-management-card">
     ${demoResourceHeading(resource)}
     <div class="spacer"></div>
-    ${statusPill(resource.archived ? 'Archived' : open.length ? 'Bookable' : resource.signal ? 'Waiting for owner consent' : 'Private')}
+    ${statusPill(resource.archived ? 'Archived' : open.length ? 'Bookable' : 'Private')}
     <div class="journey-links">
       ${resource.archived ? `<button class="action-button" data-spotto-click="toggleDemoArchive(${resource.id})">${I('back')} Restore listing</button>` : `
         <button class="action-button" data-spotto-click="editDemoRate(${resource.id})">${I('edit')} Edit rate</button>
@@ -817,7 +950,6 @@ function ownerResourceCard(resource) {
       ${open.length ? `<p class="small muted">Next · ${ownerDateLabel(open[0].date)} · ${demoSlotLabel(open[0].slot)} · ${open.length} open</p>` : ''}
       <div class="owner-availability-action">
         <button class="cta" data-spotto-click="openAvailability(${resource.id})">${I('calendar')} Set availability</button>
-        <button class="action-button" data-spotto-click="signalDemoVacancy(${resource.id})">${I('bell')} Try a vacancy alert</button>
       </div>`}
   </article>`;
 }
@@ -847,7 +979,6 @@ function toggleDemoArchive(id) {
   if (providerDemo.role !== 'owner') return;
   const resource = demoResource(id);
   resource.archived = !resource.archived;
-  resource.signal = false;
   resource.schedule = {};
   persist();
   render();
@@ -897,12 +1028,6 @@ function bookableDemoSlots(resource) {
     openDemoSlots(resource, date).map(slot => ({ date, slot })));
 }
 
-function signalDemoVacancy(id) {
-  if (providerDemo.role !== 'owner') return;
-  demoResource(id).signal = true;
-  openAvailability(id);
-}
-
 function newAvailabilityDraft(resource) {
   const date = firstAvailableHalfHour(ownerDay()) < 48 ? ownerDay() : ownerDay(1);
   const slots = new Set(resource ? openDemoSlots(resource, date) : []);
@@ -915,10 +1040,16 @@ function setupSchedule() {
   if (!draft) return schedule;
   for (const [date, selected] of draft.edits) {
     if (date < ownerDay()) continue;
-    const slots = [...selected].filter(slot => slot >= firstAvailableHalfHour(date)).sort((a, b) => a - b);
+    const slots = approvedDraftSlots(draft.id, date, selected);
     if (slots.length) schedule[date] = slots;
   }
   return schedule;
+}
+
+function approvedDraftSlots(id, date, selected) {
+  const booked = bookedDemoSlots(id, date);
+  const firstSlot = firstAvailableHalfHour(date);
+  return [...selected].filter(slot => slot >= firstSlot && !booked.includes(slot)).sort((a, b) => a - b);
 }
 
 function ownerSetupSubmitLabel() {
@@ -959,12 +1090,17 @@ function ownerAvailability() {
   const draft = providerDemo.availability;
   if (!draft) return ownerManagement();
   const resource = demoResource(draft.id);
+  const alert = providerDemo.vacancyAlerts.find(item => item.id === draft.vacancyAlertId);
+  const camera = sampleCameras.find(item => item.id === alert?.cameraId);
+  if (!resource && !camera) return ownerManagement();
+  const name = resource?.name ?? camera.name;
+  const facility = resource?.facility ?? demoFacilities[camera.facilityIndex];
   return `${head(true)}
     <div class="pagehead owner-pagehead"><h1>Set availability</h1>
-      <p class="muted">${esc(resource.name)} · ${esc(resource.facility)} · Dhaka time</p></div>
-    ${resource.signal ? '<div class="card availability-alert"><b>Sample camera alert</b><p>Space appears vacant. Sample demand shows 3 interested renters. Open only the time you can offer.</p></div>' : ''}
+      <p class="muted">${esc(name)} · ${esc(facility)} · Dhaka time</p></div>
+    ${alert ? '<div class="card availability-alert"><b>Sample camera alert</b><p>Check internal reservations and select only the times you can offer.</p></div>' : ''}
     <div id="availability-picker">${availabilityPicker(draft)}</div>
-    <button class="cta" data-spotto-click="saveAvailability()">Confirm availability ${I('right')}</button>`;
+    <button class="cta" data-spotto-click="saveAvailability()">${alert ? 'Publish selected times' : 'Confirm availability'} ${I('right')}</button>`;
 }
 
 const availabilityPeriods = [
@@ -1145,7 +1281,8 @@ function refreshAvailability(updateGrid = false) {
   if (resource) document.getElementById('availability-estimate').textContent = 'Potential gross · ' + fmt(quoteSubtotal(hourlyRate(resource), 1, draft.slots.size * 30));
   else {
     document.getElementById('availability-publish-summary').textContent = setupAvailabilitySummary();
-    document.getElementById('owner-submit-label').textContent = ownerSetupSubmitLabel();
+    const submitLabel = document.getElementById('owner-submit-label');
+    if (submitLabel) submitLabel.textContent = ownerSetupSubmitLabel();
   }
   const grid = document.getElementById('availability-individual');
   if (updateGrid && grid) grid.innerHTML = availabilityIndividual(draft);
@@ -1192,14 +1329,38 @@ function clearAvailabilityDraft() {
 function saveAvailability() {
   if (providerDemo.role !== 'owner') return;
   const draft = providerDemo.availability;
+  if (!draft) return;
+  if (draft.vacancyAlertId) return publishVacancy(draft.vacancyAlertId);
   const resource = demoResource(draft.id);
-  if (resource.archived) return;
-  const booked = bookedDemoSlots(draft.id, draft.date);
-  resource.schedule[draft.date] = [...draft.slots].filter(slot => !booked.includes(slot) && slot >= firstAvailableHalfHour(draft.date)).sort((a, b) => a - b);
-  resource.signal = false;
+  if (!resource || resource.archived) return;
+  resource.schedule[draft.date] = approvedDraftSlots(draft.id, draft.date, draft.slots);
   persist();
   setOwnerTab('manage');
   showToast(resource.schedule[draft.date].length ? 'Availability saved' : 'No new slots are offered for this day');
+}
+
+function publishVacancy(id) {
+  const alert = providerDemo.vacancyAlerts.find(item => item.id === id && item.status === 'pending');
+  if (!alert) return;
+  const schedule = setupSchedule();
+  if (!Object.keys(schedule).length) return showToast('Select at least one available time to publish');
+  const camera = sampleCameras.find(item => item.id === alert.cameraId);
+  const link = providerDemo.linkedCameras[camera.id];
+  const resource = demoResource(link.resourceId);
+  if (resource?.archived) return;
+  if (resource) Object.assign(resource.schedule, schedule);
+  else {
+    const resourceId = providerDemo.resources.length + 1;
+    providerDemo.resources.push({
+      id: resourceId, name: camera.name, size: camera.size, type: camera.type, facility: demoFacilities[camera.facilityIndex],
+      mode: camera.mode, ratePerHour: camera.ratePerHour, schedule,
+    });
+    link.resourceId = resourceId;
+  }
+  alert.status = 'published';
+  persist();
+  back();
+  showToast('Selected times published');
 }
 
 function approvedSlotMinutes(resource, date, slot) {
@@ -2119,6 +2280,7 @@ function simple() {
   return `${head(true)}
     <div class="pagehead"><h1>${title}</h1>
       <p class="muted">${payments ? 'Simulated payments for your reservations.' : 'Updates on your demo reservations.'}</p></div>
+    ${!payments && state.workspace === 'owner' ? vacancyAlertList() + '<div class="section-title section"><h2>Reservation updates</h2></div>' : ''}
     <div class="card">
       ${activity.map(booking => `<div class="activity-row">
         <button class="menu" data-spotto-click="bookingInfo('${booking.ref}')">${I(payments ? 'card' : 'bell')}
@@ -2134,7 +2296,7 @@ let publishView;
 let revision = 0;
 
 function render(scroll = false) {
-  const pages = { home, demo, enterpriseDemo, roleDashboard, ownerSetup, ownerAvailability, gateDisplay, operations, results, details, checkout, bookings, saved, profile, host, add, notifications: simple, payments: simple, help: simple };
+  const pages = { home, demo, enterpriseDemo, roleDashboard, ownerSetup, ownerAvailability, ownerCameras, ownerVacancy, gateDisplay, operations, results, details, checkout, bookings, saved, profile, host, add, notifications: simple, payments: simple, help: simple };
   const picker = state.page === 'rolePicker';
   const owner = state.workspace === 'owner';
   const ownerScreen = owner && ['roleDashboard', 'ownerSetup', 'ownerAvailability'].includes(state.page);
@@ -2146,7 +2308,7 @@ function render(scroll = false) {
       ? 'profile' : state.page;
   const tabs = owner ? ownerTabs : [['home', 'Home', 'home'], ['find', 'Find', 'search'], ['bookings', 'Bookings', 'calendar'], ['saved', 'Saved', 'saved'], ['profile', 'Profile', 'user']];
   const current = owner
-    ? (['operations', 'host', 'add'].includes(state.page) ? 'manage' : providerDemo.ownerTab || 'home')
+    ? (['operations', 'host', 'add', 'ownerCameras', 'ownerVacancy'].includes(state.page) ? 'manage' : providerDemo.ownerTab || 'home')
     : active;
   publishView({
     picker, owner, ownerScreen, gate, current, page: state.page, revision: ++revision,
@@ -2162,7 +2324,7 @@ function openFind() {
 }
 
 function go(page) {
-  if (page === state.page || (['host', 'add'].includes(page) && state.workspace !== 'owner')) return;
+  if (page === state.page || (['host', 'add', 'ownerCameras', 'ownerVacancy'].includes(page) && state.workspace !== 'owner')) return;
   if (page === 'add') state.editId = null;
   state.history.push(state.page);
   state.page = page;
@@ -2511,15 +2673,15 @@ function showAllResultHours() {
 export const actions = {
   addAvailabilityRange, addCustomAvailability, applyFilters, availabilityDay, back, beginBooking,
   bookDemoResource, bookingInfo, cancelBooking, changeLocation, chooseDemoLocation, chooseOwnerCategory,
-  choosePayment, clearAvailabilityDraft, closeBackdrop, closeSheet, confirmBooking, doSearch,
+  choosePayment, chooseVacancyTimes, clearAvailabilityDraft, closeBackdrop, closeSheet, confirmBooking, dismissVacancy, doSearch,
   editDemoRate, editListing, editProfile, enterDemoRole, extendBooking, filterResultsCategory, filters,
-  findHourlyParking, gallery, go, hostBookingInfo, linkDemoGate, linkGateSheet, locationSheet, manageBooking,
+  findHourlyParking, gallery, go, hostBookingInfo, linkDemoGate, linkGateSheet, linkSampleCamera, locationSheet, manageBooking,
   openAvailability, openAvailabilityBoundary, openDetail, openFind, openGateDisplay,
-  openMap, openOwnerSetup, openRenterSlots, openWorkspace, pageResults, previewOwnerPhoto, recordGate,
+  openMap, openOwnerSetup, openRenterSlots, openVacancyAlert, openWorkspace, pageResults, previewOwnerPhoto, recordGate,
   requestGateAction, retryEnterpriseScan, reviewEnterprisePlate, reviewGate, sampleGateCode, save, saveAvailability, saveDemoRate, saveOwnerListing,
   saveOwnerName, searchCategory, selectAvailabilityBoundary, selectMapSpace, selectOperationsGate,
   setAvailabilityMode, setAvailabilityPeriod, setEnterpriseStep, setMapView, setOwnerTab, shareSpace,
-  showAllResultHours, showStickerPass, showToast, showUnclearPlate, signalDemoVacancy, sortResults,
+  showAllResultHours, showStickerPass, showToast, showUnclearPlate, simulateVacancy, sortResults,
   startEnterpriseDemo, submitListing, suggestHourlySlot, toggleAvailabilitySlot, toggleDemoArchive,
   toggleMonthlyListing, updateBookingQuote, updateDurationLimit, updateListingUnits, updateProfile,
   updateSlotQuote,
