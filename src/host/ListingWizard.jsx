@@ -33,7 +33,7 @@ export default function ListingWizard() {
 
   const valid = [
     !!d.type,
-    d.name.trim().length >= 4 && Number(d.capacity) > 0 && d.desc.trim().length >= 20 && d.photos.length > 0,
+    d.name.trim().length >= 4 && Number(d.capacity) > 0 && d.desc.trim().length >= 20,
     !!d.ll,
     Number(d.rate) > 0 && (d.per === 'month' || d.closes > d.opens),
     true,
@@ -129,8 +129,8 @@ export default function ListingWizard() {
                       {AMENITIES.map((a) => <button type="button" key={a} className="chip" aria-pressed={d.amenities.includes(a)} onClick={() => set({ amenities: d.amenities.includes(a) ? d.amenities.filter((x) => x !== a) : [...d.amenities, a] })}>{d.amenities.includes(a) && <Icon name="check" size={13} stroke={2.4} />}{a}</button>)}
                     </div>
                   </div>
-                  <div className="fieldset"><span className="label">Photos · {d.photos.length}/{MAX_PHOTOS} · at least one</span>
-                    <span className="field-hint">Show the entrance, the space itself and how vehicles get in. The first photo is the cover.</span>
+                  <div className="fieldset"><span className="label">Photos (optional) · {d.photos.length}/{MAX_PHOTOS}</span>
+                    <span className="field-hint">AI-generated 3D icons are shown by default. Optionally upload custom photos.</span>
                     <div className="photo-grid">
                       {d.photos.map((src, i) => (
                         <figure key={src.slice(-40) + i} className={cx('photo-slot', i === 0 && 'cover')}>
@@ -172,13 +172,13 @@ export default function ListingWizard() {
                 <section className="stack">
                   <h2 className="h2">Pricing & schedule</h2>
                   {d.type === 'Parking' ? (
-                    <p className="request-note"><Icon name="info" size={16} /><span>Parking is booked by the hour. Drivers pay ৳50 to hold a space and pay for the hours they use when they leave.</span></p>
+                    <p className="request-note"><Icon name="info" size={16} /><span>Parking is booked by the hour. Drivers pay 50% of your hourly rate up front to hold a space for 30 min, and pay for the hours used on exit.</span></p>
                   ) : request ? (
                     <p className="request-note"><Icon name="info" size={16} /><span>Renters describe what they need to store and you reply with a monthly price. The rate below is shown as a starting price.</span></p>
                   ) : (
                   <div className="fieldset"><span className="label">How do renters book?</span>
-                    <Segmented value={d.per} onChange={(per) => set({ per, rate: '' })} label="Term" options={[{ value: 'hour', label: 'By the hour', icon: 'clock' }, { value: 'month', label: 'Monthly', icon: 'calendar' }]} />
-                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay ৳50 to hold a spot, then pay for the hours they use when they leave.' : 'Renters book whole months and pay up front.'}</span>
+                    <Segmented value={d.per} onChange={(per) => set({ per, rate: '' })} label="Term" options={[{ value: 'hour', label: 'By the hour', icon: 'clock' }, { value: 'month', label: 'Daily / Weekly / Monthly', icon: 'calendar' }]} />
+                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay 50% of 1h rate to hold for 30 min, then pay for time used on exit.' : 'Renters can book daily, weekly, or monthly with a 12h advance payment (12h arrival window).'}</span>
                   </div>
                   )}
                   <label className="fieldset rate-field"><span className="label">Rate · per {CATEGORIES[d.type].unit} · {d.per === 'hour' ? 'hour' : 'month'}</span>

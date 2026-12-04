@@ -61,9 +61,14 @@ function Behaviour({ spaces, selectedId, fitKey, onBackground, onPick }) {
     return () => ro.disconnect();
   }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Frame the current results whenever the filter changes.
+  // Frame the current results whenever the filter or view visibility changes.
   useEffect(() => {
-    if (fitKey != null) fit();
+    if (fitKey == null) return;
+    const t = setTimeout(() => {
+      if (hasSize()) map.invalidateSize();
+      fitRef.current();
+    }, 60);
+    return () => clearTimeout(t);
   }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Bring a selected pin into view if it is off screen.

@@ -34,7 +34,7 @@ export function Gallery({ space }) {
         </div>
       )}
       <p className="gallery-credit">
-        {p.uploaded ? 'Photo uploaded by the host.' : <>Sample photo of a similar {space.type.toLowerCase()} · {p.author} · <a href={p.licenseUrl || p.source} target="_blank" rel="noreferrer">{p.license}</a> · <a href={p.source} target="_blank" rel="noreferrer">Wikimedia Commons</a></>}
+        {p.uploaded ? 'Photo uploaded by the host.' : <>{p.label ?? `AI-generated 3D illustration · ${space.type}`}</>}
       </p>
     </div>
   );

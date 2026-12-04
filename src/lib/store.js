@@ -1,16 +1,17 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ADVANCE, HOLD_MINUTES, openingDay, seedState, sessionBill } from './data.js';
+import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS, openingDay, seedState, sessionBill, termAdvance } from './data.js';
+import { termDays } from './booking.js';
 import { newRef, normalizePlate } from './format.js';
-import { currentSlot, dayKey, keyToDate, SLOT } from './time.js';
+import { addDays, currentSlot, dayKey, keyToDate, SLOT } from './time.js';
 
-const KEY = 'spotto.v7';
+const KEY = 'spotto.v8';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('spotto') : null;
 const listeners = new Set();
 
 function load() {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY));
-    if (stored?.version === 7) return stored;
+    if (stored?.version === 8) return stored;
   } catch { /* fall through to a fresh demo */ }
   return seedState();
 }
@@ -24,9 +25,8 @@ function commit(next, broadcast = true) {
   for (const listener of listeners) listener();
 }
 
-// Open tabs share one demo, so a booking made in one shows up in the host desk in another.
 channel?.addEventListener('message', (event) => {
-  if (event.data?.version === 7) commit(event.data, false);
+  if (event.data?.version === 8) commit(event.data, false);
 });
 
 export function getState() {
@@ -63,17 +63,16 @@ export function at(day, minutes) {
   return d.getTime();
 }
 
-export const holdEndsAt = (b) => at(b.date, b.from + HOLD_MINUTES);
+export const holdEndsAt = (b) => {
+  if (b.kind === 'hourly') return at(b.date, b.from + HOLD_MINUTES);
+  return b.holdUntil ?? at(b.start, 8 * 60 + LONG_HOLD_HOURS * 60);
+};
 
 export function dayAvailability(st, space, day) {
   if (!space.hourly) return '0'.repeat(48);
   return st.availability[space.id]?.[day] ?? openingDay(space.hourly.opens, space.hourly.closes);
 }
 
-/**
- * Units in use per half-hour. Nobody knows when an open session will end, so a held or
- * active booking keeps its unit until closing; a finished one frees it when it ended.
- */
 export function occupancy(st, space, day) {
   const counts = new Array(48).fill(0);
   const close = (space.hourly?.closes ?? 24) * 2;
@@ -99,7 +98,6 @@ export function arrivalStates(st, space, day) {
   return Array.from({ length: 48 }, (_, i) => {
     if (avail[i] !== '1') return 'closed';
     if (isToday && i < nowSlot) return 'past';
-    // Arriving at slot i needs a free unit from then until closing.
     for (let j = i; j < 48 && avail[j] === '1'; j++) if (occ[j] >= space.capacity) return 'full';
     return 'open';
   });
@@ -112,10 +110,51 @@ export function freeNow(st, space) {
   return open ? Math.max(0, space.capacity - occ) : 0;
 }
 
-export function monthlyQuote(space, qty, months) {
-  const subtotal = Math.round(space.rate * qty * months);
+/** Remaining capacity for daily / weekly / monthly bookings on overlapping dates. */
+export function remainingTermCapacity(st, space, start, term = 'month', count = 1) {
+  const end = addDays(start, termDays(term, count));
+  let used = 0;
+  for (const b of st.bookings) {
+    if (b.spaceId !== space.id || b.kind === 'hourly') continue;
+    if (!['held', 'active', 'confirmed'].includes(b.status)) continue;
+    const bStart = b.start;
+    const bEnd = addDays(bStart, termDays(b.term ?? 'month', b.count ?? b.months ?? 1));
+    if (bStart < end && start < bEnd) used += (b.qty ?? 1);
+  }
+  return Math.max(0, space.capacity - used);
+}
+
+/** Transactional conflict check for hourly slots. */
+export function checkHourlyConflict(st, space, date, from, plate) {
+  if (arrivalStates(st, space, date)[from / SLOT] !== 'open') {
+    return 'This slot is already booked or closed. Please pick another time.';
+  }
+  if (plate) {
+    const np = normalizePlate(plate);
+    const dup = st.bookings.find((b) =>
+      b.spaceId === space.id && b.kind === 'hourly' && b.date === date
+      && ['held', 'active'].includes(b.status) && b.plate && normalizePlate(b.plate) === np,
+    );
+    if (dup) return `Vehicle ${plate} already has an active/held booking (${dup.ref}) here on ${date}.`;
+  }
+  return null;
+}
+
+/** Quote for daily, weekly, or monthly bookings with 12-hour advance pre-booking. */
+export function termQuote(space, qty, term = 'month', count = 1) {
+  let subtotal;
+  if (term === 'day') subtotal = Math.round(((space.rate * qty) / 30) * 1.25 * count);
+  else if (term === 'week') subtotal = Math.round(((space.rate * qty) / 4.2) * 1.12 * count);
+  else subtotal = Math.round(space.rate * qty * count);
   const fee = Math.round(subtotal * 0.02);
-  return { subtotal, fee, total: subtotal + fee };
+  const total = subtotal + fee;
+  const advance = Math.min(total, termAdvance(space, qty));
+  const balanceDue = Math.max(0, total - advance);
+  return { subtotal, fee, total, advance, balanceDue };
+}
+
+export function monthlyQuote(space, qty, months) {
+  return termQuote(space, qty, 'month', months);
 }
 
 /** Running bill for an active session. */
@@ -146,27 +185,50 @@ export const actions = {
   },
 
   holdSpot(space, { date, from, plate, pay }) {
-    const b = { ref: newRef(), spaceId: space.id, kind: 'hourly', renter: 'you', plate, date, from, advance: ADVANCE, pay, status: 'held', createdAt: Date.now() };
+    const conflict = checkHourlyConflict(state, space, date, from, plate);
+    if (conflict) return { error: conflict };
+    const adv = hourlyAdvance(space);
+    const b = {
+      ref: newRef(), spaceId: space.id, kind: 'hourly',
+      renter: state.profile.id === 'you' ? 'you' : state.profile.company,
+      plate, date, from, advance: adv, pay, status: 'held', createdAt: Date.now(),
+    };
     update((st) => ({
       bookings: [b, ...st.bookings],
-      notifications: [note('renter', 'Spot held', `${b.ref} · ${space.name}`, `/trips/${b.ref}`),
+      notifications: [note('renter', 'Spot held', `${b.ref} · ${space.name} (৳${adv} advance)`, `/trips/${b.ref}`),
         ...hostNote(space, `New arrival booked · ${space.name}`, `${st.profile.company} · ${b.ref}`, '/host/reservations'), ...st.notifications],
     }));
     return b;
   },
 
-  createMonthly(space, { qty, months, start, plate, pay }) {
-    const b = { ref: newRef(), spaceId: space.id, kind: 'monthly', renter: 'you', plate, qty, months, start, pay, status: 'confirmed', createdAt: Date.now(), ...monthlyQuote(space, qty, months) };
+  createMonthly(space, { qty, term = 'month', count, months, start, plate, pay }) {
+    const c = count ?? months ?? 1;
+    const rem = remainingTermCapacity(state, space, start, term, c);
+    if (qty > rem) {
+      return { error: rem === 0 ? 'This slot is already booked for those dates.' : `Only ${rem} units left for those dates.` };
+    }
+    const q = termQuote(space, qty, term, c);
+    const holdUntil = at(start, 8 * 60 + LONG_HOLD_HOURS * 60);
+    const b = {
+      ref: newRef(), spaceId: space.id, kind: 'monthly',
+      renter: state.profile.id === 'you' ? 'you' : state.profile.company,
+      plate, qty, term, count: c, months: term === 'month' ? c : 1, start, pay,
+      status: 'held', holdUntil, createdAt: Date.now(), ...q,
+    };
     update((st) => ({
       bookings: [b, ...st.bookings],
-      notifications: [note('renter', 'Booking confirmed', `${b.ref} · ${space.name}`, `/trips/${b.ref}`),
+      notifications: [note('renter', 'Slot pre-booked (12h advance)', `${b.ref} · ${space.name} · arrive within 12h`, `/trips/${b.ref}`),
         ...hostNote(space, `New booking · ${space.name}`, `${st.profile.company} · ${b.ref}`, '/host/reservations'), ...st.notifications],
     }));
     return b;
   },
 
   requestSpace(space, { start, months, goods, size, note: text }) {
-    const b = { ref: newRef(), spaceId: space.id, kind: 'request', renter: 'you', start, months, goods, size, note: text, status: 'requested', createdAt: Date.now() };
+    const b = {
+      ref: newRef(), spaceId: space.id, kind: 'request',
+      renter: state.profile.id === 'you' ? 'you' : state.profile.company,
+      start, months, goods, size, note: text, status: 'requested', createdAt: Date.now(),
+    };
     update((st) => ({
       bookings: [b, ...st.bookings],
       notifications: [note('renter', 'Request sent', `${space.name} · the host will reply with a price`, `/trips/${b.ref}`),
@@ -196,20 +258,24 @@ export const actions = {
   payQuote(ref, pay) {
     const b = bookingByRef(state, ref);
     const sp = spaceById(state, b.spaceId);
+    const rem = remainingTermCapacity(state, sp, b.start, 'month', b.months);
+    if (rem <= 0) return { error: 'This space is no longer available for those dates.' };
     const subtotal = b.quote.monthly * b.months;
     const fee = Math.round(subtotal * 0.02);
+    const advance = termAdvance(sp, 1);
     update((st) => ({
-      bookings: patch(ref, () => ({ status: 'confirmed', pay, subtotal, fee, total: subtotal + fee, paidAt: Date.now() }))(st),
+      bookings: patch(ref, () => ({ status: 'confirmed', pay, subtotal, fee, total: subtotal + fee, advance, paidAt: Date.now() }))(st),
       notifications: [note('renter', 'Booking confirmed', `${ref} · ${sp.name}`, `/trips/${ref}`),
         ...hostNote(sp, 'Quote accepted and paid', `${ref} · ${sp.name}`, '/host/reservations'), ...st.notifications],
     }));
+    return b;
   },
 
   checkIn(ref) {
     const b = bookingByRef(state, ref);
     const sp = spaceById(state, b.spaceId);
     update((st) => ({
-      bookings: patch(ref, () => ({ status: 'active', checkInAt: Date.now() }))(st),
+      bookings: patch(ref, () => ({ status: b.kind === 'hourly' ? 'active' : 'confirmed', checkInAt: Date.now() }))(st),
       notifications: hostNote(sp, `${b.plate ?? 'Renter'} has arrived`, `${ref} · ${sp.name}`, '/host/reservations').concat(st.notifications),
     }));
   },
@@ -235,16 +301,16 @@ export const actions = {
     }));
   },
 
-  /** Release held spots whose renter never arrived within the hold window. */
+  /** Release held hourly (30m) and term (12h) slots whose renter never arrived. */
   expireHolds() {
     const now = Date.now();
-    const lapsed = state.bookings.filter((b) => b.kind === 'hourly' && b.status === 'held' && now > holdEndsAt(b));
+    const lapsed = state.bookings.filter((b) => b.status === 'held' && now > holdEndsAt(b));
     if (!lapsed.length) return;
     update((st) => ({
       bookings: st.bookings.map((b) => (lapsed.some((x) => x.ref === b.ref) ? { ...b, status: 'expired', expiredAt: now } : b)),
       notifications: [
-        ...lapsed.filter((b) => b.renter === 'you').map((b) => note('renter', 'Hold expired', `${b.ref} · nobody checked in within ${HOLD_MINUTES} minutes`, `/trips/${b.ref}`)),
-        ...lapsed.flatMap((b) => hostNote(spaceById(st, b.spaceId), 'No-show released', `${b.ref} · the spot is free again`, '/host/reservations')),
+        ...lapsed.filter((b) => b.renter === 'you').map((b) => note('renter', 'Hold expired · advance kept', `${b.ref} · missed ${b.kind === 'hourly' ? `${HOLD_MINUTES} min` : `${LONG_HOLD_HOURS}h`} arrival window`, `/trips/${b.ref}`)),
+        ...lapsed.flatMap((b) => hostNote(spaceById(st, b.spaceId), 'No-show released', `${b.ref} · the slot is free again`, '/host/reservations')),
         ...st.notifications,
       ],
     }));
@@ -277,6 +343,14 @@ export const actions = {
     update((st) => ({ profile: { ...st.profile, ...change } }));
   },
 
+  switchRenter(renterObj) {
+    update(() => ({ profile: { ...renterObj } }));
+  },
+
+  updateHostProfile(change) {
+    update((st) => ({ host: { ...st.host, ...change } }));
+  },
+
   addVehicle(plate) {
     if (state.profile.vehicles.some((v) => normalizePlate(v) === normalizePlate(plate))) return false;
     update((st) => ({ profile: { ...st.profile, vehicles: [...st.profile.vehicles, plate] } }));
@@ -285,6 +359,24 @@ export const actions = {
 
   removeVehicle(plate) {
     update((st) => ({ profile: { ...st.profile, vehicles: st.profile.vehicles.filter((v) => v !== plate) } }));
+  },
+
+  addCamera(cam) {
+    const id = `cam-${Date.now().toString(36)}`;
+    update((st) => ({ cameras: [...(st.cameras ?? []), { id, active: true, ...cam }] }));
+    return id;
+  },
+
+  updateCamera(id, change) {
+    update((st) => ({ cameras: (st.cameras ?? []).map((c) => (c.id === id ? { ...c, ...change } : c)) }));
+  },
+
+  removeCamera(id) {
+    update((st) => ({ cameras: (st.cameras ?? []).filter((c) => c.id !== id) }));
+  },
+
+  recordGateEvent(ev) {
+    update((st) => ({ gateEvents: [{ id: newRef('G'), at: Date.now(), ...ev }, ...(st.gateEvents ?? [])].slice(0, 40) }));
   },
 
   reset() {

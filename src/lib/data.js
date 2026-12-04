@@ -1,10 +1,22 @@
 import { addDays, currentSlot, dayKey, SLOT } from './time.js';
 
-// Fictional inventory for North Dhaka. People, plates, prices and bookings are illustrative.
+// Illustrative Bangladesh-market inventory (North Dhaka & Gazipur).
+// Rates are grounded in Dhaka/Gazipur commercial & industrial market benchmarks.
 
-export const ADVANCE = 50; // taka paid up front to hold an hourly spot
-export const HOLD_MINUTES = 30; // the spot is released if nobody arrives within this window
+export const HOLD_MINUTES = 30; // hourly spots are released if nobody arrives within 30 min
+export const LONG_HOLD_HOURS = 12; // daily/weekly/monthly slots are released if nobody arrives within 12 h
 export const BILL_STEP = 30; // hourly use is billed per started 30 minutes
+
+/** Hourly advance is 50% (half) of the space's hourly rate. */
+export function hourlyAdvance(space) {
+  return Math.max(10, Math.round((space?.rate ?? 40) * 0.5));
+}
+
+/** 12-hour advance for daily / weekly / monthly bookings. */
+export function termAdvance(space, qty = 1) {
+  const dailyTotal = (space.rate * qty) / 30;
+  return Math.max(50, Math.round(dailyTotal * 0.5));
+}
 
 export const CATEGORIES = {
   'Parking': { code: 'PK', unit: 'space', blurb: 'Cars, vans and fleet vehicles' },
@@ -19,10 +31,7 @@ export const CATEGORIES = {
 };
 export const CATEGORY_NAMES = Object.keys(CATEGORIES);
 
-// The layout of open yards and container depots varies too much to pick units online,
-// so renters describe their goods and the host replies with a price.
 export const REQUEST_TYPES = new Set(['Open Storage', 'Container Storage']);
-// Only these categories need a vehicle registration on the booking.
 export const VEHICLE_TYPES = new Set(['Parking', 'Loading Bay', 'Truck Yard']);
 
 export const DETAIL_FIELDS = {
@@ -38,44 +47,55 @@ export const DETAIL_FIELDS = {
 };
 
 export const HOSTS = {
-  you: { name: 'Tanvir Ahmed', org: 'Tongi Garments Ltd.', since: 2024, response: '9 min' },
+  you: { name: 'Tanvir Ahmed', org: 'Tongi Garments Ltd.', since: 2024, response: '9 min', phone: '01819000042', email: 'tanvir@tongigarments.example' },
   h1: { name: 'Nusrat Jahan', org: 'Uttara Realty Partners', since: 2023, response: '14 min' },
   h2: { name: 'Kamal Uddin', org: 'Turag Logistics', since: 2022, response: '22 min' },
   h3: { name: 'Farzana Akter', org: 'Green View Residences', since: 2025, response: '6 min' },
   h4: { name: 'Shafiq Rahman', org: 'Airport Road Holdings', since: 2023, response: '31 min' },
+  h5: { name: 'Mahmudul Hasan', org: 'Padma Cold Chain Ltd.', since: 2021, response: '11 min' },
+  h6: { name: 'Rezaul Karim', org: 'Gazipur Depot Corp.', since: 2022, response: '18 min' },
 };
+
+export const DEMO_RENTERS = [
+  { id: 'you', name: 'Samiha Rahman', company: 'Rahman Apparel Sourcing', phone: '01711000000', email: 'samiha@example.com', vehicles: ['ঢাকা মেট্রো-ট ১১-২৩৪৫', 'ঢাকা মেট্রো-গ ৩৪-১১০৯'], pay: 'bKash' },
+  { id: 'renter2', name: 'Arif Hasan', company: 'Meghna Distribution', phone: '01911223344', email: 'arif@meghnadist.example', vehicles: ['ঢাকা মেট্রো-ন ১৪-৫৮২১', 'ঢাকা মেট্রো-গ ২৭-৪৪১০'], pay: 'Nagad' },
+];
 
 const s = (o) => ({ status: 'live', rating: 4.7, reviews: 12, amenities: [], ...o });
 
 // Coordinates are approximate points in Uttara, Diabari, Tongi and Khilkhet.
+// Rates reflect Dhaka/Gazipur benchmarks:
+// - Parking: ৳30–60/hr · Warehouse: ৳20–35/sqft outskirts, ৳40–70/sqft Dhaka
+// - Cold Storage: ৳100–150/sqft/mo · Truck Yard: ৳95k/mo yard or ৳100–300/day per truck
+// - Shop Space: ৳15k–30k/mo (200-300 sqft) · Loading Bay: ৳850/hr or ৳18k/mo
 export const SEED_SPACES = [
-  s({ id: 1, type: 'Warehouse', name: 'North Uttara Warehouse', area: 'Sector 10, Uttara', ll: [23.8813, 90.3956], rate: 42, per: 'month', capacity: 5000, host: 'h1', rating: 4.8, reviews: 31,
+  s({ id: 1, type: 'Warehouse', name: 'North Uttara Warehouse', area: 'Sector 10, Uttara', ll: [23.8813, 90.3956], rate: 45, per: 'month', capacity: 5000, host: 'h1', rating: 4.8, reviews: 31,
     desc: 'Racked warehouse a short run from Abdullahpur, with three dock doors and a staging area. Suited to e-commerce stock, distribution and seasonal overflow.',
     specs: [['Clear height', '22 ft'], ['Power', '3-phase'], ['Floor load', '5 t/m²'], ['Dock doors', '3']], amenities: ['24/7 guard', 'CCTV', 'Forklift', 'Generator backup'] }),
   s({ id: 2, type: 'Parking', name: 'Sector 12 Parking', area: 'Sector 12, Uttara', ll: [23.8756, 90.3826], rate: 40, per: 'hour', capacity: 20, host: 'h1', rating: 4.6, reviews: 58,
     hourly: { opens: 0, closes: 24 },
-    desc: 'Covered basement parking with a staffed ramp, open around the clock. Pay for the hours you use when you drive out.',
+    desc: 'Covered basement parking with a staffed ramp, open around the clock. Pay half the hourly rate to hold; settle the rest when you drive out.',
     specs: [['Clearance', '2.1 m'], ['Hours', '24/7'], ['Spaces', '20'], ['Surface', 'Covered']], amenities: ['Staffed ramp', 'CCTV', 'EV socket'] }),
   s({ id: 3, type: 'Loading Bay', name: 'Uttara Loading Hub', area: 'Sector 3, Uttara', ll: [23.8663, 90.4074], rate: 18000, per: 'month', capacity: 3, host: 'h4', rating: 4.5, reviews: 19,
-    desc: 'Three raised docks off Airport Road with scheduled entry. Monthly contracts for regular carriers.',
+    desc: 'Three raised docks off Airport Road with scheduled entry. Available for daily, weekly, or monthly carrier contracts.',
     specs: [['Docks', '3'], ['Leveller', 'Hydraulic'], ['Max truck', '10 t'], ['Hours', '06–22']], amenities: ['Dock leveller', 'Weighbridge', 'Driver rest area'] }),
   s({ id: 4, type: 'Truck Yard', name: 'Abdullahpur Truck Yard', area: 'Abdullahpur, Uttara', ll: [23.8903, 90.3900], rate: 95000, per: 'month', capacity: 1, host: 'h2', rating: 4.4, reviews: 9,
-    desc: 'Walled yard beside the Ashulia link road. Room for 14 rigid trucks or 8 trailers overnight.',
+    desc: 'Walled yard beside the Ashulia link road. Room for 14 rigid trucks or 8 trailers overnight, bookable daily, weekly, or monthly.',
     specs: [['Area', '38,000 sq ft'], ['Bays', '14 rigid'], ['Gate', 'Guarded'], ['Lighting', 'Flood']], amenities: ['Night guard', 'Wash bay', 'Fuel nearby'] }),
-  s({ id: 5, type: 'Warehouse', name: 'Sector 11 Storage', area: 'Sector 11, Uttara', ll: [23.8776, 90.3845], rate: 45, per: 'month', capacity: 3200, host: 'h1', rating: 4.9, reviews: 22,
-    desc: 'Ground-floor storage with controlled access and CCTV. Flexible terms from 500 sq ft.',
+  s({ id: 5, type: 'Warehouse', name: 'Sector 11 Storage', area: 'Sector 11, Uttara', ll: [23.8776, 90.3845], rate: 48, per: 'month', capacity: 3200, host: 'h6', rating: 4.9, reviews: 22,
+    desc: 'Ground-floor storage with controlled access and CCTV. Flexible daily, weekly, and monthly terms from 500 sq ft.',
     specs: [['Clear height', '16 ft'], ['Power', 'Single-phase'], ['Min. area', '500 sq ft'], ['Access', '07–23']], amenities: ['CCTV', 'Pallet jack', 'Office corner'] }),
-  s({ id: 6, type: 'Cold Storage', name: 'Uttara Chilled Storage', area: 'Sector 4, Uttara', ll: [23.8801, 90.4056], rate: 95, per: 'month', capacity: 1800, host: 'h4', rating: 4.7, reviews: 14,
-    desc: 'Refrigerated rooms for food inventory with temperature logging and backup power.',
+  s({ id: 6, type: 'Cold Storage', name: 'Uttara Chilled Storage', area: 'Sector 4, Uttara', ll: [23.8801, 90.4056], rate: 120, per: 'month', capacity: 1800, host: 'h5', rating: 4.7, reviews: 14,
+    desc: 'Refrigerated rooms for perishables and pharmaceuticals with 5-minute temperature logging and diesel backup.',
     specs: [['Range', '2–8 °C'], ['Rooms', '3'], ['Logging', '5 min'], ['Backup', 'Diesel']], amenities: ['Temp alerts', 'Generator backup', 'Food-safe floor'] }),
-  s({ id: 7, type: 'Open Storage', name: 'Diabari Open Storage', area: 'Diabari, Dhaka', ll: [23.8739, 90.3680], rate: 23, per: 'month', capacity: 6400, host: 'h2', rating: 4.3, reviews: 7,
+  s({ id: 7, type: 'Open Storage', name: 'Diabari Open Storage', area: 'Diabari, Dhaka', ll: [23.8739, 90.3680], rate: 24, per: 'month', capacity: 6400, host: 'h2', rating: 4.3, reviews: 7,
     desc: 'Fenced, uncovered hardstand for palletised goods and equipment, with room to turn a flatbed.',
     specs: [['Surface', 'Concrete'], ['Fence', '2.4 m'], ['Turning', 'Flatbed'], ['Cover', 'None']], amenities: ['Night guard', 'Flood lights'] }),
-  s({ id: 8, type: 'Container Storage', name: 'Tongi Container Depot', area: 'Tongi, Gazipur', ll: [23.9022, 90.4126], rate: 12500, per: 'month', capacity: 10, host: 'h2', rating: 4.6, reviews: 26,
+  s({ id: 8, type: 'Container Storage', name: 'Tongi Container Depot', area: 'Tongi, Gazipur', ll: [23.9022, 90.4126], rate: 12500, per: 'month', capacity: 10, host: 'h6', rating: 4.6, reviews: 26,
     desc: 'Lockable containers for dry stock and equipment, with scheduled truck access.',
     specs: [['Units', '20 ft and 40 ft'], ['Lock', 'Your padlock'], ['Truck access', 'Scheduled'], ['Yard', 'Paved']], amenities: ['CCTV', 'Reach stacker', 'Gate log'] }),
   s({ id: 9, type: 'Fulfilment Hub', name: 'Airport Order Fulfilment Hub', area: 'Airport Road, Khilkhet', ll: [23.8570, 90.4054], rate: 58, per: 'month', capacity: 2200, host: 'h4', rating: 4.8, reviews: 41,
-    desc: 'Flexible space with packing benches and a dispatch area for e-commerce orders.',
+    desc: 'Flexible space with packing benches and a dispatch area for e-commerce orders. Book daily, weekly, or monthly.',
     specs: [['Benches', '12'], ['Dispatch', '2 vans'], ['Internet', 'Fibre'], ['Hours', '24/7']], amenities: ['Packing benches', 'Fibre internet', 'Courier pickup'] }),
   s({ id: 10, type: 'Parking', name: 'Green View Visitor Parking', area: 'Sector 7, Uttara', ll: [23.8768, 90.3973], rate: 60, per: 'hour', capacity: 4, host: 'h3', rating: 4.9, reviews: 112,
     hourly: { opens: 8, closes: 22 },
@@ -86,16 +106,16 @@ export const SEED_SPACES = [
     desc: 'Two idle docks at a working garment factory, rented by the hour. Report to the security office at Gate 1 before driving to your bay.',
     specs: [['Bookable docks', '2 of 3'], ['Leveller', 'Hydraulic'], ['Max truck', '10 t'], ['Hours', '06–23']], amenities: ['Dock leveller', 'Forklift on call', 'Security office'] }),
   s({ id: 12, type: 'Shop Space', name: 'Sector 7 Retail Unit', area: 'Sector 7, Uttara', ll: [23.8775, 90.3981], rate: 24000, per: 'month', capacity: 1, host: 'h3', rating: 4.5, reviews: 6,
-    desc: 'A 220 sq ft ground-floor shop with street frontage and a rolling shutter.',
+    desc: 'A 220 sq ft ground-floor shop with street frontage and a rolling shutter. Bookable for daily pop-ups, weekly, or monthly.',
     specs: [['Floor area', '220 sq ft'], ['Frontage', '12 ft'], ['Shutter', 'Rolling'], ['Floor', 'Ground']], amenities: ['Street frontage', 'Rolling shutter', 'Water line'] }),
-  s({ id: 101, type: 'Warehouse', name: 'Airport Road Fulfilment Centre', area: 'Airport Road, Uttara', ll: [23.8714, 90.4004], rate: 48, per: 'month', capacity: 4000, host: 'you', rating: 4.7, reviews: 18,
+  s({ id: 101, type: 'Warehouse', name: 'Airport Road Fulfilment Centre', area: 'Airport Road, Uttara', ll: [23.8714, 90.4004], rate: 52, per: 'month', capacity: 4000, host: 'you', rating: 4.7, reviews: 18,
     desc: 'Ground-floor storage near Airport Road with a covered loading apron and round-the-clock security.',
     specs: [['Clear height', '18 ft'], ['Power', '3-phase'], ['Apron', 'Covered'], ['Access', '24/7']], amenities: ['24/7 guard', 'CCTV', 'Covered apron'] }),
   s({ id: 102, type: 'Parking', name: 'Diabari Fleet Parking', area: 'Diabari, Dhaka', ll: [23.8810, 90.3708], rate: 50, per: 'hour', capacity: 16, host: 'you', rating: 4.4, reviews: 11,
     hourly: { opens: 0, closes: 24 },
     desc: 'Gated outdoor parking for vans and small commercial vehicles, with CCTV. Open around the clock and charged by the hour.',
     specs: [['Spaces', '16'], ['Vehicle', 'Up to 3.5 t'], ['Surface', 'Brick'], ['Hours', '24/7']], amenities: ['CCTV', 'Gated', 'Wash point'] }),
-  s({ id: 103, type: 'Open Storage', name: 'Tongi Factory Back Yard', area: 'Tongi, Gazipur', ll: [23.8996, 90.4071], rate: 20, per: 'month', capacity: 9000, host: 'you', rating: null, reviews: 0,
+  s({ id: 103, type: 'Open Storage', name: 'Tongi Factory Back Yard', area: 'Tongi, Gazipur', ll: [23.8996, 90.4071], rate: 22, per: 'month', capacity: 9000, host: 'you', rating: null, reviews: 0,
     desc: 'Paved yard behind the sewing floor. Suits palletised fabric rolls, machinery and crates under tarpaulin.',
     specs: [['Surface', 'Paved'], ['Fence', 'Brick wall'], ['Truck access', 'Gate 2'], ['Cover', 'None']], amenities: ['Night guard', 'Forklift on call'] }),
 ];
@@ -116,11 +136,14 @@ const fee = (n) => Math.round(n * 0.02);
 const at = (day, minutes) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, 0, minutes).getTime(); };
 
 function monthly(o) {
-  return { kind: 'monthly', qty: 1, months: 1, pay: 'bKash', createdAt: Date.now() - 86400000 * 2, ...o, fee: fee(o.subtotal), total: o.subtotal + fee(o.subtotal) };
+  const space = SEED_SPACES.find((x) => x.id === o.spaceId) ?? { rate: 45 };
+  const adv = o.advance ?? termAdvance(space, o.qty ?? 1);
+  return { kind: 'monthly', term: 'month', count: o.months ?? 1, qty: 1, months: 1, advance: adv, pay: 'bKash', createdAt: Date.now() - 86400000 * 2, ...o, fee: fee(o.subtotal), total: o.subtotal + fee(o.subtotal) };
 }
 
 function hourly(o) {
-  return { kind: 'hourly', advance: ADVANCE, pay: 'bKash', createdAt: Date.now() - 3600000 * 3, ...o };
+  const space = SEED_SPACES.find((x) => x.id === o.spaceId) ?? { rate: 50 };
+  return { kind: 'hourly', advance: hourlyAdvance(space), pay: 'bKash', createdAt: Date.now() - 3600000 * 3, ...o };
 }
 
 /** Bill for an ended session: started 30-minute blocks at the hourly rate, plus the 2% fee. */
@@ -134,7 +157,7 @@ export function seedState() {
   const today = dayKey();
   const now = Date.now();
   const slot = currentSlot();
-  const nextSlot = Math.min(Math.max(slot + 2, 14), 42) * SLOT; // within dock hours
+  const nextSlot = Math.min(Math.max(slot + 2, 14), 42) * SLOT;
   const minutesAgo = (m) => now - m * 60000;
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
   const startedAgo = (m) => Math.max(0, nowMin - m);
@@ -142,38 +165,40 @@ export function seedState() {
   for (let d = -1; d < 14; d++) availability[11][addDays(today, d)] = openingDay(6, 23);
 
   const bookings = [
-    // The renter's live parking session: the meter is running.
     hourly({ ref: 'SP-7K2Q', spaceId: 10, renter: 'you', plate: PLATES.car, date: today, from: Math.floor(startedAgo(50) / SLOT) * SLOT, status: 'active', checkInAt: minutesAgo(48) }),
     hourly({ ref: 'SP-H8DN', spaceId: 11, renter: 'you', plate: PLATES.hero, date: addDays(today, 1), from: 10 * 60, status: 'held', pay: 'Nagad', createdAt: minutesAgo(90) }),
-    monthly({ ref: 'SP-M4RV', spaceId: 5, renter: 'you', qty: 600, months: 3, start: addDays(today, 7), subtotal: 81000, status: 'confirmed', pay: 'Card' }),
-    { ref: 'SP-R2QT', spaceId: 7, kind: 'request', renter: 'you', start: addDays(today, 10), months: 3, goods: 'Machinery and spare parts', size: 'About 40 pallets and two lathes', status: 'quoted', quote: { monthly: 52000, note: 'Corner plot by the gate, about 2,300 sq ft. Forklift on call at no charge.' }, createdAt: now - 86400000 * 1.5 },
+    monthly({ ref: 'SP-M4RV', spaceId: 5, renter: 'you', qty: 600, months: 3, start: addDays(today, 7), subtotal: 86400, status: 'confirmed', pay: 'Card' }),
+    { ref: 'SP-R2QT', spaceId: 7, kind: 'request', renter: 'you', start: addDays(today, 10), months: 3, goods: 'Machinery and spare parts', size: 'About 40 pallets and two lathes', status: 'quoted', quote: { monthly: 55200, note: 'Corner plot by the gate, about 2,300 sq ft. Forklift on call at no charge.' }, createdAt: now - 86400000 * 1.5 },
     monthly({ ref: 'SP-C2XW', spaceId: 3, renter: 'you', plate: PLATES.hero, start: addDays(today, -65), subtotal: 18000, status: 'completed', pay: 'Nagad', createdAt: now - 86400000 * 70 }),
-    monthly({ ref: 'SP-Q9FA', spaceId: 1, renter: 'you', qty: 1000, start: addDays(today, 15), subtotal: 42000, status: 'cancelled', createdAt: now - 86400000 * 5 }),
-    // Other renters at the host's dock.
-    // A finished morning session, only once the morning has actually happened.
-    ...(nowMin > 9 * 60 + 40 ? [hourly({ ref: 'SP-N3MD', spaceId: 11, renter: 'Meghna Distribution', plate: PLATES.meghna, date: today, from: 8 * 60, status: 'completed', checkInAt: minutesAgo(nowMin - 8 * 60 - 4), endedAt: minutesAgo(nowMin - 9 * 60 - 28), usedMinutes: 84, ...sessionBill(850, 84), duePaid: sessionBill(850, 84).total - ADVANCE, createdAt: now - 86400000 })] : []),
+    monthly({ ref: 'SP-Q9FA', spaceId: 1, renter: 'you', qty: 1000, start: addDays(today, 15), subtotal: 45000, status: 'cancelled', createdAt: now - 86400000 * 5 }),
+    ...(nowMin > 9 * 60 + 40 ? [hourly({ ref: 'SP-N3MD', spaceId: 11, renter: 'Meghna Distribution', plate: PLATES.meghna, date: today, from: 8 * 60, status: 'completed', checkInAt: minutesAgo(nowMin - 8 * 60 - 4), endedAt: minutesAgo(nowMin - 9 * 60 - 28), usedMinutes: 84, ...sessionBill(850, 84), duePaid: sessionBill(850, 84).total - 425, createdAt: now - 86400000 })] : []),
     hourly({ ref: 'SP-D7LT', spaceId: 11, renter: 'Delta Delivery', plate: PLATES.delta, date: today, from: Math.floor(startedAgo(40) / SLOT) * SLOT, status: 'active', checkInAt: minutesAgo(37) }),
     hourly({ ref: 'SP-R5UP', spaceId: 11, renter: 'Rupsha Traders', plate: PLATES.rupsha, date: today, from: nextSlot, status: 'held', createdAt: minutesAgo(140) }),
     hourly({ ref: 'SP-T1KB', spaceId: 11, renter: 'Meghna Distribution', plate: PLATES.meghna, date: addDays(today, 1), from: 9 * 60, status: 'held' }),
-    monthly({ ref: 'SP-V6EG', spaceId: 101, renter: 'Meghna Distribution', qty: 800, months: 2, start: addDays(today, 12), subtotal: 76800, status: 'confirmed', createdAt: now - 86400000 * 12 }),
-    hourly({ ref: 'SP-B2YJ', spaceId: 102, renter: 'Delta Delivery', plate: PLATES.delta, date: addDays(today, -1), from: 14 * 60, status: 'completed', checkInAt: at(addDays(today, -1), 14 * 60 + 5), endedAt: at(addDays(today, -1), 17 * 60 + 40), usedMinutes: 215, ...sessionBill(50, 215), duePaid: sessionBill(50, 215).total - ADVANCE, createdAt: now - 86400000 * 2 }),
+    monthly({ ref: 'SP-V6EG', spaceId: 101, renter: 'Meghna Distribution', qty: 800, months: 2, start: addDays(today, 12), subtotal: 83200, status: 'confirmed', createdAt: now - 86400000 * 12 }),
+    hourly({ ref: 'SP-B2YJ', spaceId: 102, renter: 'Delta Delivery', plate: PLATES.delta, date: addDays(today, -1), from: 14 * 60, status: 'completed', checkInAt: at(addDays(today, -1), 14 * 60 + 5), endedAt: at(addDays(today, -1), 17 * 60 + 40), usedMinutes: 215, ...sessionBill(50, 215), duePaid: sessionBill(50, 215).total - 25, createdAt: now - 86400000 * 2 }),
     { ref: 'SP-K8WE', spaceId: 103, kind: 'request', renter: 'Rupsha Traders', start: addDays(today, 5), months: 2, goods: 'Fabric rolls on pallets', size: 'Around 60 pallets, stacked two high', note: 'We need forklift help on delivery day.', status: 'requested', createdAt: minutesAgo(200) },
     hourly({ ref: 'SP-G4WS', spaceId: 10, renter: 'Arif Hasan', plate: 'ঢাকা মেট্রো-গ ২৭-৪৪১০', date: today, from: Math.floor(startedAgo(25) / SLOT) * SLOT, status: 'active', checkInAt: minutesAgo(22) }),
   ];
 
   return {
-    version: 7,
+    version: 8,
     spaces: SEED_SPACES,
     bookings,
     availability,
     saved: [1, 10],
+    cameras: [
+      { id: 'cam-1', name: 'Gate 1 · Tongi Dock Entry', spaceId: 11, mode: 'synthetic', url: '', active: true, lastPlate: PLATES.delta, lastConfidence: 0.94 },
+      { id: 'cam-2', name: 'Sector 12 Basement Ramp', spaceId: 2, mode: 'synthetic', url: '', active: true, lastPlate: PLATES.car, lastConfidence: 0.91 },
+    ],
+    gateEvents: [],
     notifications: [
       { id: 'n1', at: minutesAgo(200), to: 'host', title: 'New storage request', body: 'Rupsha Traders · Tongi Factory Back Yard · 2 months', href: '/host/reservations?tab=requests' },
       { id: 'n2', at: minutesAgo(140), to: 'host', title: 'Rupsha Traders booked the dock', body: 'SP-R5UP · arriving today', href: '/host/reservations' },
-      { id: 'n3', at: now - 3600000 * 20, to: 'renter', title: 'Quote received', body: 'Diabari Open Storage · ৳52,000 / month', href: '/trips/SP-R2QT' },
+      { id: 'n3', at: now - 3600000 * 20, to: 'renter', title: 'Quote received', body: 'Diabari Open Storage · ৳55,200 / month', href: '/trips/SP-R2QT' },
     ],
-    profile: { name: 'Samiha Rahman', company: 'Rahman Apparel Sourcing', phone: '01711000000', email: 'samiha@example.com', vehicles: [PLATES.hero, PLATES.car], pay: 'bKash' },
-    host: { name: 'Tanvir Ahmed', payoutMethod: 'Bank · DBBL ••42' },
+    profile: { ...DEMO_RENTERS[0] },
+    host: { ...HOSTS.you, payoutMethod: 'Bank · DBBL ••42' },
   };
 }
 

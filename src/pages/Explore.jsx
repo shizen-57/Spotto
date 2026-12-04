@@ -107,7 +107,7 @@ export default function Explore({ query }) {
         {openNow.length > 0 && mode === 'any' && cat === 'All' && !query.q && (
           <button className="open-now" onClick={() => setQuery({ mode: 'hour' })}>
             <span className="dot live" />
-            <span className="grow"><strong>{openNow.length === 1 ? '1 space has' : `${openNow.length} spaces have`} room right now</strong> <span className="small">· hold one for ৳50</span></span>
+            <span className="grow"><strong>{openNow.length === 1 ? '1 space has' : `${openNow.length} spaces have`} room right now</strong> <span className="small">· hold for 50% of 1h rate</span></span>
             <Icon name="chevron" size={16} />
           </button>
         )}
@@ -124,7 +124,7 @@ export default function Explore({ query }) {
 
       <section className="explore-map" aria-label="Map of results">
         <SpaceMap spaces={results} selectedId={selected} hoveredId={hovered} onSelect={setSelected} onHover={setHovered}
-          pinLabel={pinLabel} center={HOME_POINT} zoom={13} fitKey={fitKey} home={HOME_POINT}>
+          pinLabel={pinLabel} center={HOME_POINT} zoom={13} fitKey={`${fitKey}|${view}`} home={HOME_POINT}>
           <AnimatePresence>{selectedSpace && <MapPreview key={selectedSpace.id} space={selectedSpace} onClose={() => setSelected(null)} />}</AnimatePresence>
         </SpaceMap>
       </section>

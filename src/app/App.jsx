@@ -20,6 +20,7 @@ import HostListings from '../host/HostListings.jsx';
 import ListingWizard from '../host/ListingWizard.jsx';
 import HostListing from '../host/HostListing.jsx';
 import Reservations from '../host/Reservations.jsx';
+import Cameras from '../host/Cameras.jsx';
 import NotFound from '../pages/NotFound.jsx';
 
 const ROUTES = [
@@ -36,6 +37,8 @@ const ROUTES = [
   ['/host/new', ListingWizard],
   ['/host/listing/:id', HostListing],
   ['/host/reservations', Reservations],
+  ['/host/cameras', Cameras],
+  ['/host/me', (props) => <Profile {...props} role="host" />],
 ];
 
 export const WORKSPACES = {
@@ -46,8 +49,8 @@ export const WORKSPACES = {
   },
   host: {
     label: 'Hosting', home: '/host',
-    tabs: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Reservations', 'calendar']],
-    mobile: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Bookings', 'calendar'], ['/me', 'Profile', 'user']],
+    tabs: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Reservations', 'calendar'], ['/host/cameras', 'AI & Cameras', 'camera']],
+    mobile: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Bookings', 'calendar'], ['/host/cameras', 'Cameras', 'camera'], ['/host/me', 'Profile', 'user']],
   },
 };
 
@@ -106,8 +109,8 @@ function ProfileMenu({ ws }) {
         <div><strong>{ws === 'host' ? st.host.name : st.profile.name}</strong><span className="muted small">{ws === 'host' ? 'Hosting' : st.profile.company}</span></div>
       </div>
       <div className="rule" />
-      <button className="pop-item" data-close onClick={() => navigate('/me')}><Icon name="user" /><span className="grow">Profile and vehicles</span></button>
-      <button className="pop-item" data-close onClick={() => navigate('/trips')}><Icon name="ticket" /><span className="grow">My bookings</span></button>
+      <button className="pop-item" data-close onClick={() => navigate(ws === 'host' ? '/host/me' : '/me')}><Icon name="user" /><span className="grow">{ws === 'host' ? 'Owner profile' : 'Profile and vehicles'}</span></button>
+      <button className="pop-item" data-close onClick={() => navigate(ws === 'host' ? '/host/reservations' : '/trips')}><Icon name="ticket" /><span className="grow">{ws === 'host' ? 'Incoming bookings' : 'My bookings'}</span></button>
       {ws === 'host'
         ? <button className="pop-item" data-close onClick={() => navigate('/')}><Icon name="search" /><span className="grow">Switch to renting</span></button>
         : <button className="pop-item" data-close onClick={() => navigate('/host')}><Icon name="warehouse" /><span className="grow">Switch to hosting</span></button>}

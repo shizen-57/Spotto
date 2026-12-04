@@ -1,4 +1,4 @@
-import { CATEGORIES, REQUEST_TYPES, VEHICLE_TYPES } from './data.js';
+import { CATEGORIES, HOSTS, REQUEST_TYPES, VEHICLE_TYPES } from './data.js';
 import { num } from './format.js';
 
 // The renter's sample location: Sector 7, Uttara. Replaced by device location when shared.
@@ -18,6 +18,10 @@ export const needsVehicle = (space) => VEHICLE_TYPES.has(space.type);
 
 export function unitOf(space) {
   return CATEGORIES[space.type]?.unit ?? 'unit';
+}
+
+export function hostOf(space) {
+  return HOSTS[space?.host] ?? HOSTS.h1;
 }
 
 export function priceParts(space) {

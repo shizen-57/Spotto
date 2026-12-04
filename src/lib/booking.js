@@ -1,8 +1,19 @@
-import { HOLD_MINUTES } from './data.js';
+import { HOLD_MINUTES, LONG_HOLD_HOURS } from './data.js';
 import { taka } from './format.js';
 import { addDays, clockTime, dayName, durationLabel, hhmm, shortDate } from './time.js';
 
 export const renterName = (b, st) => (b.renter === 'you' ? st.profile.company : b.renter);
+
+export function termDays(term = 'month', count = 1) {
+  if (term === 'day') return count;
+  if (term === 'week') return count * 7;
+  return count * 30;
+}
+
+export function termUnitLabel(term = 'month', count = 1) {
+  const map = { day: 'day', week: 'wk', month: 'mo' };
+  return `${count} ${map[term] ?? 'mo'}`;
+}
 
 /** One line describing when a booking happens, in the terms renters think in. */
 export function whenText(b) {
@@ -13,9 +24,11 @@ export function whenText(b) {
     if (b.status === 'completed') return `${day} · ${clockTime(b.checkInAt)}–${clockTime(b.endedAt)} · ${durationLabel(b.usedMinutes ?? 0)}`;
     return `${day} · arrival ${hhmm(b.from)}`;
   }
-  const until = shortDate(addDays(b.start, b.months * 30));
+  const days = termDays(b.term ?? 'month', b.count ?? b.months ?? 1);
+  const until = shortDate(addDays(b.start, days));
   if (b.kind === 'request') return `From ${shortDate(b.start)} · ${b.months} mo · ${b.goods}`;
-  return `${shortDate(b.start)} – ${until} · ${b.months} mo`;
+  if (b.status === 'held') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)} · ${LONG_HOLD_HOURS}h arrival window`;
+  return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}`;
 }
 
 export function amountText(b) {
@@ -31,6 +44,8 @@ export function amountText(b) {
     if (b.status === 'quoted') return `${taka(b.quote.monthly)}/mo quoted`;
     if (b.status === 'declined') return '—';
   }
+  if (b.status === 'held') return `${taka(b.advance)} (12h adv)`;
+  if (b.status === 'expired') return `${taka(b.advance)} kept`;
   return taka(b.total ?? 0);
 }
 

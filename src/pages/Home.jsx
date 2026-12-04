@@ -61,7 +61,7 @@ export default function Home() {
         </div>
         <div className="home-now">
           <h2 className="h2">Available by the hour</h2>
-          <p className="small muted">Pay ৳50 to hold a spot. Pay for the time you use when you leave.</p>
+          <p className="small muted">Pay half the hourly rate to hold a spot for 30 min. Settle the rest when you leave.</p>
           <ul className="now-list">
             {live.filter((s) => s.hourly).map((s) => {
               const free = freeNow(st, s);

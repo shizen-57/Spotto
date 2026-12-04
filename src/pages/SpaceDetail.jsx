@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ADVANCE, HOLD_MINUTES, HOSTS } from '../lib/data.js';
+import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS } from '../lib/data.js';
 import { cx, num, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
-import { capacityLabel, distanceKm, isRequestOnly, pinLabel, priceParts, qtyBounds, unitOf } from '../lib/space.js';
-import { actions, arrivalStates, freeNow, monthlyQuote, spaceById, useApp } from '../lib/store.js';
+import { capacityLabel, distanceKm, hostOf, isRequestOnly, pinLabel, priceParts, qtyBounds, unitOf } from '../lib/space.js';
+import { actions, arrivalStates, freeNow, remainingTermCapacity, spaceById, termQuote, useApp } from '../lib/store.js';
 import { addDays, dayKey, dayName, hhmm, shortDate, SLOT } from '../lib/time.js';
 import { SpaceMap } from '../map/SpaceMap.jsx';
 import { Segmented, Stepper } from '../ui/bits.jsx';
@@ -30,10 +30,22 @@ function HourlyBooker({ space }) {
   useEffect(() => { if (!periods.some(([n]) => n === period)) setPeriod(firstOpen); }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (slot != null && today[slot] !== 'open') setSlot(null); }, [today, slot]);
   const free = freeNow(st, space);
+  const adv = hourlyAdvance(space);
+  const openSlots = today.map((x, i) => (x === 'open' ? i : -1)).filter((i) => i >= 0);
+  const recSlot = openSlots[0] ?? null;
 
   return (
     <>
       {free != null && <p className={cx('free-now', free > 0 && 'on')}><span className="dot" />{free > 0 ? `${free} of ${space.capacity} free right now` : 'Full or closed right now'}</p>}
+      {recSlot != null && slot !== recSlot && (
+        <button type="button" className="chip" style={{ marginBottom: 8 }} onClick={() => {
+          setSlot(recSlot);
+          const p = PERIODS.find(([, a, z]) => recSlot >= a && recSlot < z)?.[0];
+          if (p) setPeriod(p);
+        }}>
+          <Icon name="sparkle" size={13} />Earliest open slot: {hhmm(recSlot * SLOT)}
+        </button>
+      )}
       <div className="fieldset">
         <span className="label">Day</span>
         <div className="day-strip" role="radiogroup" aria-label="Day">
@@ -68,25 +80,37 @@ function HourlyBooker({ space }) {
         </> : <p className="closed-note">No free arrival times on {dayName(day) === 'Today' ? 'today' : dayName(day)}.</p>}
       </div>
       <div className="hold-rules">
-        <p><Icon name="check" size={15} stroke={2.2} /><span>Pay <strong>{taka(ADVANCE)}</strong> now to hold a spot.</span></p>
-        <p><Icon name="clock" size={15} stroke={2.2} /><span>We hold it until {slot != null ? <strong>{hhmm(slot * SLOT + HOLD_MINUTES)}</strong> : `${HOLD_MINUTES} min after your arrival time`}. After that it’s released and the advance is kept.</span></p>
-        <p><Icon name="coins" size={15} stroke={2.2} /><span>When you leave, pay {taka(space.rate)}/h for the time used, in 30-minute steps. The {taka(ADVANCE)} is deducted.</span></p>
+        <p><Icon name="check" size={15} stroke={2.2} /><span>Pay <strong>{taka(adv)}</strong> now (50% of {taka(space.rate)}/h) to lock this slot.</span></p>
+        <p><Icon name="clock" size={15} stroke={2.2} /><span>Report within <strong>{HOLD_MINUTES} min</strong> ({slot != null ? hhmm(slot * SLOT + HOLD_MINUTES) : 'from booking start'}). If you fail to report within 30 min, the slot is freed and the {taka(adv)} advance is kept in the app.</span></p>
+        <p><Icon name="coins" size={15} stroke={2.2} /><span>On checkout, pay {taka(space.rate)}/h for time used (30-min steps), minus the {taka(adv)} advance.</span></p>
       </div>
       <button className="btn signal lg block" disabled={slot == null} onClick={() => navigate(`/book/${space.id}?date=${day}&from=${slot * SLOT}`)}>
-        {slot == null ? 'Choose an arrival time' : `Hold for ${taka(ADVANCE)} · arrive ${hhmm(slot * SLOT)}`}
+        {slot == null ? 'Choose an arrival time' : `Pre-book for ${taka(adv)} · arrive ${hhmm(slot * SLOT)}`}
       </button>
     </>
   );
 }
 
+const TERM_COUNTS = { day: [1, 2, 3, 5, 7], week: [1, 2, 3, 4], month: [1, 3, 6, 12] };
+
 function MonthlyBooker({ space }) {
+  const st = useApp();
   const bounds = qtyBounds(space);
   const unit = unitOf(space);
   const single = space.capacity === 1;
   const [qty, setQty] = useState(unit === 'sq ft' ? Math.min(1000, space.capacity) : 1);
-  const [months, setMonths] = useState(3);
-  const [start, setStart] = useState(addDays(dayKey(), 7));
-  const q = monthlyQuote(space, qty, months);
+  const [term, setTerm] = useState('month');
+  const [count, setCount] = useState(1);
+  const [start, setStart] = useState(addDays(dayKey(), 1));
+  const q = termQuote(space, qty, term, count);
+  const rem = remainingTermCapacity(st, space, start, term, count);
+  const conflict = qty > rem;
+
+  const switchTerm = (next) => {
+    setTerm(next);
+    setCount(1);
+  };
+
   return (
     <>
       {!single && (
@@ -96,19 +120,41 @@ function MonthlyBooker({ space }) {
         </div>
       )}
       <div className="fieldset">
-        <span className="label">Term</span>
-        <Segmented value={months} onChange={setMonths} label="Months" options={[1, 3, 6, 12].map((m) => ({ value: m, label: `${m} mo` }))} />
+        <span className="label">Rental plan</span>
+        <Segmented size="sm" value={term} onChange={switchTerm} label="Rental plan"
+          options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }]} />
+      </div>
+      <div className="fieldset">
+        <span className="label">Duration</span>
+        <Segmented value={count} onChange={setCount} label="Duration"
+          options={TERM_COUNTS[term].map((n) => ({ value: n, label: `${n} ${term === 'day' ? 'd' : term === 'week' ? 'wk' : 'mo'}` }))} />
       </div>
       <label className="fieldset">
-        <span className="label">Move-in date</span>
+        <span className="label">Start date</span>
         <input type="date" className="field" value={start} min={dayKey()} onChange={(e) => e.target.value && setStart(e.target.value)} />
       </label>
+      {conflict ? (
+        <p className="field-error" style={{ marginBottom: 8 }}>
+          {rem === 0 ? 'Already booked for these dates. Choose another start date.' : `Only ${num(rem)} ${unit} available for these dates.`}
+        </p>
+      ) : (
+        <p className="small muted" style={{ marginBottom: 8 }}>
+          {single ? 'Slot available for these dates.' : `${num(rem)} of ${num(space.capacity)} ${unit} available for these dates.`}
+        </p>
+      )}
       <dl className="booker-sum">
-        <div className="kv"><dt>{single ? '' : `${num(qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (qty > 1 ? 's' : '')} × `}{months} mo × {taka(space.rate)}</dt><dd>{taka(q.subtotal)}</dd></div>
+        <div className="kv"><dt>{single ? '' : `${num(qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (qty > 1 ? 's' : '')} · `}{count} {term}{count > 1 ? 's' : ''}</dt><dd>{taka(q.subtotal)}</dd></div>
         <div className="kv"><dt>Service fee (2%)</dt><dd>{taka(q.fee)}</dd></div>
-        <div className="booker-total"><span>Total</span><strong>{taka(q.total)}</strong></div>
+        <div className="kv"><dt>Total contract</dt><dd>{taka(q.total)}</dd></div>
+        <div className="booker-total"><span>12h advance due now</span><strong>{taka(q.advance)}</strong></div>
+        <div className="kv"><dt className="tiny muted">Balance on arrival</dt><dd className="tiny muted">{taka(q.balanceDue)}</dd></div>
       </dl>
-      <button className="btn signal lg block" onClick={() => navigate(`/book/${space.id}?qty=${qty}&months=${months}&start=${start}`)}>Continue to payment</button>
+      <div className="hold-rules">
+        <p><Icon name="clock" size={15} stroke={2.2} /><span>Pre-book with <strong>12h payment ({taka(q.advance)})</strong>. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of start time (08:00), or the slot is freed and the advance is kept in the app.</span></p>
+      </div>
+      <button className="btn signal lg block" disabled={conflict} onClick={() => navigate(`/book/${space.id}?qty=${qty}&term=${term}&count=${count}&start=${start}`)}>
+        {conflict ? 'Slot unavailable for dates' : `Pre-book for ${taka(q.advance)} (12h advance)`}
+      </button>
     </>
   );
 }
@@ -168,7 +214,7 @@ export default function SpaceDetail({ params }) {
   const [tab, setTab] = useState('photos');
   const [messaging, setMessaging] = useState(false);
   if (!space) return <NotFound />;
-  const host = HOSTS[space.host] ?? HOSTS.h1;
+  const host = hostOf(space);
   const price = priceParts(space);
   const request = isRequestOnly(space);
   const tabs = [{ value: 'photos', label: 'Photos' }, { value: 'map', label: 'Map' }];

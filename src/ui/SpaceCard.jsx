@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { cx } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
-import { distanceKm, isRequestOnly, priceParts } from '../lib/space.js';
+import { distanceKm, hostOf, isRequestOnly, priceParts } from '../lib/space.js';
 import { actions, useApp } from '../lib/store.js';
 import { SpacePhoto } from './Photo.jsx';
 import { Icon } from './Icon.jsx';
@@ -27,6 +27,7 @@ export function SaveButton({ id, className }) {
 
 export function SpaceCard({ space, active, onHover, layout = 'row', index = 0 }) {
   const price = priceParts(space);
+  const owner = hostOf(space);
   return (
     <motion.article layout="position" className={cx('space-card', `space-card-${layout}`, active && 'active')}
       initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.035, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
@@ -47,6 +48,7 @@ export function SpaceCard({ space, active, onHover, layout = 'row', index = 0 })
           <span className="small muted">{space.area}</span>
           {space.rating ? <span className="stars"><Icon name="star" size={13} />{space.rating.toFixed(1)}</span> : <span className="tag signal">New</span>}
         </div>
+        <span className="tiny muted">Owner: {space.host === 'you' ? `${owner.name} (You)` : `${owner.name} · ${owner.org}`}</span>
         <div className="space-card-price">
           <strong>{price.amount}</strong><span className="muted small">{price.unit}</span>
         </div>

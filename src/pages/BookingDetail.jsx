@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ADVANCE, HOLD_MINUTES, HOSTS } from '../lib/data.js';
+import { HOLD_MINUTES, HOSTS, hourlyAdvance } from '../lib/data.js';
 import { whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
 import { downloadIcs } from '../lib/ics.js';
@@ -75,7 +75,7 @@ export default function BookingDetail({ params }) {
       <div className="action-card hot">
         <span className="label">{canArrive ? `Released in ${durationLabel(Math.max(0, minsLeft))}` : `Arrive at ${hhmm(b.from)}`}</span>
         <h3 className="h3">{canArrive ? 'Check in when you reach the spot' : 'Your spot is held'}</h3>
-        <p className="small muted">The hold lasts until {hhmm(b.from + HOLD_MINUTES)}. After that the spot goes to someone else and the {taka(ADVANCE)} advance is kept.</p>
+        <p className="small muted">The hold lasts until {hhmm(b.from + HOLD_MINUTES)}. After that the spot goes to someone else and the {taka(b.advance ?? hourlyAdvance(sp))} advance is kept.</p>
         <button className="btn signal block" disabled={!canArrive} onClick={() => { actions.checkIn(b.ref); toast('Checked in. The meter is running.', { icon: 'clock' }); }}>
           <Icon name="pin" />I’ve arrived
         </button>

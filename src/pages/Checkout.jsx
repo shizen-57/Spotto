@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
-import { ADVANCE, HOLD_MINUTES } from '../lib/data.js';
+import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS } from '../lib/data.js';
+import { termDays } from '../lib/booking.js';
 import { cx, num, taka } from '../lib/format.js';
 import { downloadIcs } from '../lib/ics.js';
 import { navigate } from '../lib/router.js';
 import { needsVehicle, unitOf } from '../lib/space.js';
-import { actions, arrivalStates, bookingByRef, monthlyQuote, spaceById, useApp } from '../lib/store.js';
+import { actions, arrivalStates, bookingByRef, remainingTermCapacity, spaceById, termQuote, useApp } from '../lib/store.js';
 import { addDays, dayKey, fullDate, hhmm, shortDate, SLOT } from '../lib/time.js';
 import { Empty, Plate } from '../ui/bits.jsx';
 import { SpacePhoto } from '../ui/Photo.jsx';
@@ -73,7 +74,7 @@ export default function Checkout({ params, query }) {
 
   const draft = useMemo(() => (mode === 'hourly'
     ? { date: query.date ?? dayKey(), from: Number(query.from ?? 600) }
-    : { qty: Number(query.qty ?? 1), months: Number(query.months ?? 1), start: query.start ?? dayKey() }), [mode, query]);
+    : { qty: Number(query.qty ?? 1), term: query.term ?? 'month', count: Number(query.count ?? query.months ?? 1), start: query.start ?? dayKey() }), [mode, query]);
 
   if (!space) return <NotFound />;
   if (done) {
@@ -110,17 +111,24 @@ export default function Checkout({ params, query }) {
   let lines;
   let payNow;
   if (mode === 'hourly') {
-    payNow = ADVANCE;
-    lines = [['Advance to hold the spot', taka(ADVANCE)]];
+    const adv = hourlyAdvance(space);
+    payNow = adv;
+    lines = [['50% hourly advance (half of ৳' + space.rate + '/h)', taka(adv)]];
   } else if (mode === 'quote') {
     const sub = quoted.quote.monthly * quoted.months;
     const fee = Math.round(sub * 0.02);
     payNow = sub + fee;
     lines = [[`${taka(quoted.quote.monthly)} × ${quoted.months} mo`, taka(sub)], ['Service fee (2%)', taka(fee)]];
   } else {
-    const q = monthlyQuote(space, draft.qty, draft.months);
-    payNow = q.total;
-    lines = [[`${space.capacity > 1 ? `${num(draft.qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (draft.qty > 1 ? 's' : '')} × ` : ''}${draft.months} mo × ${taka(space.rate)}`, taka(q.subtotal)], ['Service fee (2%)', taka(q.fee)]];
+    const q = termQuote(space, draft.qty, draft.term, draft.count);
+    payNow = q.advance;
+    lines = [
+      [`${space.capacity > 1 ? `${num(draft.qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (draft.qty > 1 ? 's' : '')} · ` : ''}${draft.count} ${draft.term}${draft.count > 1 ? 's' : ''}`, taka(q.subtotal)],
+      ['Service fee (2%)', taka(q.fee)],
+      ['Total contract', taka(q.total)],
+      ['Balance due on arrival', taka(q.balanceDue)],
+      ['12h advance due now to lock slot', taka(q.advance)],
+    ];
   }
   const methods = Object.keys(METHODS).filter((m) => m !== 'Invoice' || mode !== 'hourly');
   const errors = validate(method, f);
@@ -136,6 +144,10 @@ export default function Checkout({ params, query }) {
       toast('That arrival time was just taken. Pick another.', { tone: 'stop', icon: 'alert' });
       return navigate(`/space/${space.id}`);
     }
+    if (mode === 'monthly' && draft.qty > remainingTermCapacity(st, space, draft.start, draft.term, draft.count)) {
+      toast('Those dates were just booked by another user.', { tone: 'stop', icon: 'alert' });
+      return navigate(`/space/${space.id}`);
+    }
     const steps = STAGES[method];
     setStage(0);
     steps.forEach((_, i) => setTimeout(() => setStage(i + 1), 700 * (i + 1)));
@@ -143,8 +155,13 @@ export default function Checkout({ params, query }) {
       let b;
       const p = vehicle ? plate : undefined;
       if (mode === 'hourly') b = actions.holdSpot(space, { ...draft, plate: p, pay: method });
-      else if (mode === 'quote') { actions.payQuote(quoted.ref, method); b = quoted; }
+      else if (mode === 'quote') { b = actions.payQuote(quoted.ref, method); }
       else b = actions.createMonthly(space, { ...draft, plate: p, pay: method });
+      if (b?.error) {
+        setStage(-1);
+        toast(b.error, { tone: 'stop', icon: 'alert' });
+        return navigate(`/space/${space.id}`);
+      }
       if (method !== 'Card') actions.updateProfile({ pay: method });
       setDone(b.ref);
       setStage(-1);
@@ -231,12 +248,13 @@ export default function Checkout({ params, query }) {
             <h2 className="h2">Before you pay</h2>
             <ul className="rules">
               {mode === 'hourly' ? <>
-                <li>The spot is held until {hhmm(draft.from + HOLD_MINUTES)}. If you haven’t checked in by then, it’s released and the {taka(ADVANCE)} advance isn’t refunded.</li>
-                <li>You pay {taka(space.rate)} per hour, in 30-minute steps, when you leave. The advance is deducted.</li>
-                <li>Cancel before {hhmm(draft.from)} for a full refund of the advance.</li>
+                <li>Advance payment is <strong>{taka(hourlyAdvance(space))}</strong> (half of the {taka(space.rate)}/h rate).</li>
+                <li>Report within <strong>{HOLD_MINUTES} minutes</strong> (by {hhmm(draft.from + HOLD_MINUTES)}). If you fail to report within 30 min, the slot is freed and the {taka(hourlyAdvance(space))} advance is kept in the app.</li>
+                <li>On exit, pay {taka(space.rate)}/h in 30-minute steps, minus your {taka(hourlyAdvance(space))} advance.</li>
               </> : <>
-                <li>Free cancellation until 48 hours before move-in.</li>
-                <li>Renews monthly unless you cancel 7 days before the term ends.</li>
+                <li>Pre-book this slot with <strong>12 hours of payment ({taka(payNow)})</strong>.</li>
+                <li>Arrive and check in within <strong>{LONG_HOLD_HOURS} hours</strong> of slot start time (08:00 on {shortDate(mode === 'quote' ? quoted.start : draft.start)}).</li>
+                <li>If you fail to arrive within 12 hours, the slot is released for other renters and the advance is kept in the app.</li>
               </>}
             </ul>
             <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to these terms and the host’s rules.</span></label>
@@ -256,7 +274,7 @@ export default function Checkout({ params, query }) {
                 <div className="kv"><dt>Rate</dt><dd>{taka(space.rate)}/h, paid on exit</dd></div>
               </> : <>
                 <div className="kv"><dt>From</dt><dd>{shortDate(mode === 'quote' ? quoted.start : draft.start)}</dd></div>
-                <div className="kv"><dt>Until</dt><dd>{shortDate(addDays(mode === 'quote' ? quoted.start : draft.start, (mode === 'quote' ? quoted.months : draft.months) * 30))}</dd></div>
+                <div className="kv"><dt>Until</dt><dd>{shortDate(addDays(mode === 'quote' ? quoted.start : draft.start, termDays(mode === 'quote' ? 'month' : draft.term, mode === 'quote' ? quoted.months : draft.count)))}</dd></div>
               </>}
               <div className="co-lines">{lines.map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</div>
             </dl>
