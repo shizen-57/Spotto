@@ -125,16 +125,20 @@ export function Stepper({ value, onChange, min = 1, max = 9999, step = 1, label,
 /* ---------- status ---------- */
 
 const STATUS = {
+  held: ['Spot held', 'amber'],
+  active: ['In use', 'go'],
   confirmed: ['Confirmed', 'ink'],
-  arriving: ['Arriving', 'amber'],
-  'on-site': ['On site', 'go'],
   completed: ['Completed', 'outline'],
-  cancelled: ['Cancelled', 'stop'],
+  cancelled: ['Cancelled', 'outline'],
+  expired: ['Expired · no-show', 'stop'],
+  requested: ['Waiting for quote', 'outline'],
+  quoted: ['Quote ready', 'signal'],
+  declined: ['Declined', 'stop'],
 };
 
 export function Status({ status }) {
   const [text, tone] = STATUS[status] ?? [status, 'outline'];
-  return <span className={`tag ${tone}`}>{(status === 'arriving' || status === 'on-site') && <span className="dot live" />}{text}</span>;
+  return <span className={`tag ${tone}`}>{status === 'active' && <span className="dot live" />}{text}</span>;
 }
 
 /* ---------- empty state ---------- */
@@ -162,25 +166,4 @@ export function Clock({ seconds = false, className }) {
   const mm = String(t.getMinutes()).padStart(2, '0');
   const ss = String(t.getSeconds()).padStart(2, '0');
   return <span className={cx('num mono', className)}>{hh}<span className="blink">:</span>{mm}{seconds && <span className="clock-s">:{ss}</span>}</span>;
-}
-
-/* ---------- scramble text (OCR-style resolve) ---------- */
-
-const GLYPHS = 'ঢাকামেট্রোগনডচ০১২৩৪৫৬৭৮৯ABCDEFX#';
-
-export function Scramble({ text, run, speed = 38, onDone, className }) {
-  const [out, setOut] = useState(run ? '' : text);
-  useEffect(() => {
-    if (!run) { setOut(text); return undefined; }
-    const chars = [...text];
-    let frame = 0;
-    const id = setInterval(() => {
-      frame += 1;
-      const settled = Math.floor(frame / 2.2);
-      setOut(chars.map((c, i) => (i < settled || c === ' ' || c === '-' ? c : GLYPHS[Math.floor(Math.random() * GLYPHS.length)])).join(''));
-      if (settled >= chars.length) { clearInterval(id); setOut(text); onDone?.(); }
-    }, speed);
-    return () => clearInterval(id);
-  }, [text, run]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <span className={className}>{out}</span>;
 }

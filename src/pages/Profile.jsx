@@ -14,9 +14,9 @@ export default function Profile() {
   const [form, setForm] = useState({ name: p.name, company: p.company, phone: p.phone, email: p.email });
   const [resetOpen, setResetOpen] = useState(false);
   const dirty = Object.keys(form).some((k) => form[k] !== p[k]);
-  const mine = st.bookings.filter((b) => b.renter === 'you' && b.status !== 'cancelled');
-  const spent = mine.reduce((s, b) => s + b.total, 0);
-  const hours = mine.filter((b) => b.kind === 'hourly').reduce((s, b) => s + (b.to - b.from) / 60, 0);
+  const mine = st.bookings.filter((b) => b.renter === 'you' && !['cancelled', 'declined', 'requested', 'quoted'].includes(b.status));
+  const spent = mine.reduce((s, b) => s + (b.total ?? (b.kind === 'hourly' ? b.advance : 0)), 0);
+  const hours = mine.filter((b) => b.kind === 'hourly' && b.usedMinutes).reduce((s, b) => s + b.usedMinutes / 60, 0);
 
   const save = (e) => {
     e.preventDefault();
@@ -31,13 +31,12 @@ export default function Profile() {
       <header className="profile-hero">
         <span className="profile-avatar">{p.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span>
         <div className="grow">
-          <span className="label">Renter · verified business (sample)</span>
           <h1 className="h1">{p.name}</h1>
           <p className="muted">{p.company}</p>
         </div>
         <dl className="profile-stats">
           <div><dt className="label">Bookings</dt><dd className="display"><Ticker value={mine.length} /></dd></div>
-          <div><dt className="label">Dock-hours</dt><dd className="display"><Ticker value={hours} /></dd></div>
+          <div><dt className="label">Hours parked</dt><dd className="display"><Ticker value={hours} format={(v) => v.toFixed(1)} /></dd></div>
           <div><dt className="label">Spent</dt><dd className="display"><Ticker value={spent} format={taka} /></dd></div>
         </dl>
       </header>
@@ -77,16 +76,15 @@ export default function Profile() {
           <h2 className="h2">Default payment</h2>
           <Segmented value={p.pay} onChange={(v) => { actions.updateProfile({ pay: v }); toast(`${v} set as default`); }} label="Payment method"
             options={['bKash', 'Nagad', 'Card', 'Invoice']} />
-          <h2 className="h2" style={{ marginTop: 18 }}>Demo</h2>
+          <h2 className="h2" style={{ marginTop: 18 }}>Hosting</h2>
           <div className="demo-links">
-            <button className="pop-item" onClick={() => navigate('/host')}><span className="pop-icon"><Icon name="warehouse" /></span><span className="grow"><strong>Switch to the host desk</strong><span className="muted small">See your bookings from the other side</span></span><Icon name="chevron" /></button>
-            <button className="pop-item" onClick={() => window.open('#/gate', '_blank')}><span className="pop-icon"><Icon name="barrier" /></span><span className="grow"><strong>Open the gate in a new tab</strong><span className="muted small">Both tabs stay in sync</span></span><Icon name="arrowUpRight" /></button>
-            <button className="pop-item" onClick={() => setResetOpen(true)}><span className="pop-icon"><Icon name="refresh" /></span><span className="grow"><strong>Reset demo data</strong><span className="muted small">Restore sample bookings and listings</span></span><Icon name="chevron" /></button>
+            <button className="pop-item" onClick={() => navigate('/host')}><Icon name="warehouse" /><span className="grow">Switch to hosting</span><Icon name="chevron" /></button>
+            <button className="pop-item" onClick={() => setResetOpen(true)}><Icon name="refresh" /><span className="grow">Reset demo data</span><Icon name="chevron" /></button>
           </div>
         </section>
       </div>
       <Confirm open={resetOpen} onClose={() => setResetOpen(false)} title="Reset the demo?" confirmLabel="Reset"
-        body="This clears your bookings, listings and camera alerts in this browser and restores the samples." onConfirm={() => { actions.reset(); toast('Demo data restored', { icon: 'refresh' }); }} />
+        body="This clears your bookings and listings in this browser and restores the samples." onConfirm={() => { actions.reset(); toast('Demo data restored', { icon: 'refresh' }); }} />
     </div>
   );
 }

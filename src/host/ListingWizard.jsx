@@ -1,14 +1,15 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
-import { CATEGORIES, CATEGORY_NAMES, DETAIL_FIELDS, FACILITIES, openingDay } from '../lib/data.js';
+import { CATEGORIES, CATEGORY_NAMES, DETAIL_FIELDS, openingDay, REQUEST_TYPES } from '../lib/data.js';
 import { cx, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
 import { pinLabel } from '../lib/space.js';
 import { actions, useApp } from '../lib/store.js';
 import { addDays, dayKey } from '../lib/time.js';
-import { CityMap } from '../map/CityMap.jsx';
+import { SpaceMap } from '../map/SpaceMap.jsx';
 import { Segmented } from '../ui/bits.jsx';
-import { Blueprint } from '../ui/Blueprint.jsx';
+import { categoryCover } from '../ui/Photo.jsx';
+import { resizeImage } from '../lib/image.js';
 import { Icon } from '../ui/Icon.jsx';
 import { toast } from '../ui/overlay.jsx';
 import { SpaceCard } from '../ui/SpaceCard.jsx';
@@ -18,38 +19,37 @@ import '../pages/explore.css';
 
 const STEPS = ['Type', 'Basics', 'Location', 'Pricing', 'Review'];
 const AMENITIES = ['24/7 guard', 'CCTV', 'Forklift', 'Generator backup', 'Dock leveller', 'Covered', 'Wash point', 'Driver rest area', 'Fibre internet', 'Gate pass'];
-const HOURLY_OK = new Set(['Parking', 'Loading Bay', 'Truck Yard', 'Fulfilment Hub']);
-const AREAS = [['Sector 7, Uttara', [790, 640]], ['Sector 10, Uttara', [700, 360]], ['Abdullahpur, Uttara', [860, 310]], ['Tongi, Gazipur', [1120, 150]], ['Diabari, Dhaka', [380, 480]], ['Airport Road, Uttara', [970, 700]]];
+const AREAS = [['Sector 7, Uttara', [23.8728, 90.3994]], ['Sector 10, Uttara', [23.8820, 90.3940]], ['Abdullahpur, Uttara', [23.8890, 90.3905]], ['Tongi, Gazipur', [23.8990, 90.4080]], ['Diabari, Dhaka', [23.8790, 90.3700]], ['Airport Road, Uttara', [23.8700, 90.4010]]];
 
 export default function ListingWizard() {
   const st = useApp();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
-  const [d, setD] = useState({ type: null, name: '', area: AREAS[0][0], at: null, capacity: '', desc: '', detail: '', amenities: ['CCTV'], per: 'month', rate: '', opens: 8, closes: 20, gate: false, photo: null });
+  const [d, setD] = useState({ type: null, name: '', area: AREAS[0][0], ll: null, capacity: '', desc: '', detail: '', amenities: ['CCTV'], per: 'month', rate: '', opens: 8, closes: 20, photos: [] });
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
-  const facility = FACILITIES[st.host.facility];
+  const request = REQUEST_TYPES.has(d.type);
   const peers = d.type ? st.spaces.filter((s) => s.type === d.type && s.per === d.per) : [];
   const suggestion = peers.length ? Math.round(peers.reduce((s, p) => s + p.rate, 0) / peers.length) : null;
 
   const valid = [
     !!d.type,
-    d.name.trim().length >= 4 && Number(d.capacity) > 0 && d.desc.trim().length >= 20,
-    !!d.at,
+    d.name.trim().length >= 4 && Number(d.capacity) > 0 && d.desc.trim().length >= 20 && d.photos.length > 0,
+    !!d.ll,
     Number(d.rate) > 0 && (d.per === 'month' || d.closes > d.opens),
     true,
   ];
   const go = (n) => { setDir(n > step ? 1 : -1); setStep(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   const preview = {
-    id: 999, type: d.type ?? 'Warehouse', name: d.name || 'Your space', area: d.area, at: d.at ?? [800, 500], rate: Number(d.rate) || 0, per: d.per,
-    capacity: Number(d.capacity) || 1, desc: d.desc, specs: [], amenities: d.amenities, host: 'you', rating: null, reviews: 0, status: 'live', gate: d.gate ? st.host.facility : undefined,
+    id: 999, type: d.type ?? 'Warehouse', name: d.name || 'Your space', area: d.area, ll: d.ll ?? AREAS[0][1], rate: Number(d.rate) || 0, per: d.per,
+    capacity: Number(d.capacity) || 1, desc: d.desc, specs: [], amenities: d.amenities, host: 'you', rating: null, reviews: 0, status: 'live', photos: d.photos,
   };
 
   const publish = () => {
     const initialAvailability = {};
     if (d.per === 'hour') for (let i = 0; i < 14; i++) initialAvailability[addDays(dayKey(), i)] = openingDay(d.opens, d.closes);
     const id = actions.addSpace({
-      ...preview, id: undefined, desc: d.desc.trim(), name: d.name.trim(), photo: d.photo ?? undefined,
+      ...preview, id: undefined, desc: d.desc.trim(), name: d.name.trim(), photos: d.photos,
       specs: [['Capacity', d.capacity], ...(d.detail ? [[DETAIL_FIELDS[d.type][0], d.detail]] : []), ...(d.per === 'hour' ? [['Hours', `${String(d.opens).padStart(2, '0')}–${d.closes}`]] : [])],
       hourly: d.per === 'hour' ? { opens: d.opens, closes: d.closes, vehicle: 'Any' } : undefined,
       instant: d.per === 'hour', initialAvailability,
@@ -58,14 +58,22 @@ export default function ListingWizard() {
     navigate(d.per === 'hour' ? `/host/listing/${id}?tab=availability` : `/host/listing/${id}`);
   };
 
-  const onPhoto = (file) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) return toast('Choose an image file', { tone: 'stop', icon: 'alert' });
-    if (file.size > 900_000) return toast('Use an image under 900 KB for this demo', { tone: 'stop', icon: 'alert' });
-    const reader = new FileReader();
-    reader.onload = () => set({ photo: reader.result });
-    reader.readAsDataURL(file);
+  const MAX_PHOTOS = 5;
+  const onPhotos = async (files) => {
+    const images = [...files].filter((f) => f.type.startsWith('image/'));
+    if (!images.length) return toast('Choose image files (JPG or PNG)', { tone: 'stop', icon: 'alert' });
+    const room = MAX_PHOTOS - d.photos.length;
+    if (room <= 0) return toast(`Up to ${MAX_PHOTOS} photos per listing`, { tone: 'stop', icon: 'alert' });
+    try {
+      const added = await Promise.all(images.slice(0, room).map((f) => resizeImage(f)));
+      setD((x) => ({ ...x, photos: [...x.photos, ...added].slice(0, MAX_PHOTOS) }));
+      if (images.length > room) toast(`Only the first ${room} were added. Up to ${MAX_PHOTOS} photos.`, { icon: 'info' });
+    } catch {
+      toast('Couldn’t read that image. Try a JPG or PNG.', { tone: 'stop', icon: 'alert' });
+    }
   };
+  const movePhoto = (i, to) => setD((x) => { const p = [...x.photos]; const [m] = p.splice(i, 1); p.splice(to, 0, m); return { ...x, photos: p }; });
+  const removePhoto = (i) => setD((x) => ({ ...x, photos: x.photos.filter((_, k) => k !== i) }));
 
   return (
     <div className="page wizard">
@@ -96,9 +104,9 @@ export default function ListingWizard() {
                   <h2 className="h2">What are you lending?</h2>
                   <p className="muted" style={{ margin: '6px 0 20px' }}>Pick the closest match. Renters filter by these categories.</p>
                   <div className="type-grid">
-                    {CATEGORY_NAMES.map((t, i) => (
-                      <button key={t} className={cx('type-tile', d.type === t && 'on')} onClick={() => { set({ type: t, per: HOURLY_OK.has(t) && d.per === 'hour' ? 'hour' : HOURLY_OK.has(t) && t === 'Loading Bay' ? 'hour' : 'month' }); setTimeout(() => go(1), 260); }}>
-                        <span className="type-art"><Blueprint type={t} seed={i + 40} /></span>
+                    {CATEGORY_NAMES.map((t) => (
+                      <button key={t} className={cx('type-tile', d.type === t && 'on')} onClick={() => { set({ type: t, per: t === 'Parking' || t === 'Loading Bay' ? 'hour' : 'month' }); setTimeout(() => go(1), 260); }}>
+                        <span className="type-art"><img className="photo" src={categoryCover(t)} alt="" loading="lazy" /></span>
                         <span className="type-meta"><strong>{t}</strong><span className="small muted">{CATEGORIES[t].blurb}</span></span>
                         <span className="type-code mono">{CATEGORIES[t].code}</span>
                       </button>
@@ -121,12 +129,26 @@ export default function ListingWizard() {
                       {AMENITIES.map((a) => <button type="button" key={a} className="chip" aria-pressed={d.amenities.includes(a)} onClick={() => set({ amenities: d.amenities.includes(a) ? d.amenities.filter((x) => x !== a) : [...d.amenities, a] })}>{d.amenities.includes(a) && <Icon name="check" size={13} stroke={2.4} />}{a}</button>)}
                     </div>
                   </div>
-                  <div className="fieldset"><span className="label">Photo (optional)</span>
-                    <label className={cx('drop', d.photo && 'has')} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onPhoto(e.dataTransfer.files[0]); }}>
-                      {d.photo ? <img src={d.photo} alt="Upload preview" /> : <><Icon name="upload" size={22} /><span><strong>Drop an image</strong> or click to choose</span><span className="tiny muted">JPG or PNG under 900 KB · stays in this browser</span></>}
-                      <input type="file" accept="image/*" className="sr" onChange={(e) => onPhoto(e.target.files[0])} />
-                    </label>
-                    {d.photo && <button type="button" className="btn sm quiet" onClick={() => set({ photo: null })}><Icon name="trash" size={14} />Remove photo</button>}
+                  <div className="fieldset"><span className="label">Photos · {d.photos.length}/{MAX_PHOTOS} · at least one</span>
+                    <span className="field-hint">Show the entrance, the space itself and how vehicles get in. The first photo is the cover.</span>
+                    <div className="photo-grid">
+                      {d.photos.map((src, i) => (
+                        <figure key={src.slice(-40) + i} className={cx('photo-slot', i === 0 && 'cover')}>
+                          <img src={src} alt={`Upload ${i + 1}`} />
+                          {i === 0 && <span className="photo-cover-tag">Cover</span>}
+                          <div className="photo-actions">
+                            {i > 0 && <button type="button" className="btn sm" onClick={() => movePhoto(i, 0)}>Make cover</button>}
+                            <button type="button" className="btn icon sm" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`}><Icon name="trash" size={14} /></button>
+                          </div>
+                        </figure>
+                      ))}
+                      {d.photos.length < MAX_PHOTOS && (
+                        <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onPhotos(e.dataTransfer.files); }}>
+                          <Icon name="upload" size={22} /><span><strong>Add photos</strong></span><span className="tiny muted">Drop or click · JPG or PNG</span>
+                          <input type="file" accept="image/*" multiple className="sr" onChange={(e) => { onPhotos(e.target.files); e.target.value = ''; }} />
+                        </label>
+                      )}
+                    </div>
                   </div>
                 </section>
               )}
@@ -134,30 +156,31 @@ export default function ListingWizard() {
               {step === 2 && (
                 <section className="stack">
                   <h2 className="h2">Where is it?</h2>
-                  <p className="muted">Pick an area, then click the map to drop the pin on your gate.</p>
+                  <p className="muted">Pick an area, then tap the map on your entrance so renters can find it.</p>
                   <div className="row wrap" style={{ gap: 6 }}>
-                    {AREAS.map(([name, at]) => <button key={name} className="chip" aria-pressed={d.area === name} onClick={() => set({ area: name, at })}>{name}</button>)}
+                    {AREAS.map(([name, ll]) => <button key={name} className="chip" aria-pressed={d.area === name} onClick={() => set({ area: name, ll })}>{name}</button>)}
                   </div>
                   <div className="pick-map">
-                    <CityMap className="picking" spaces={st.spaces.filter((s) => s.status === 'live')} pinLabel={pinLabel} onPick={(at) => set({ at })} picked={d.at} center={d.at ?? [820, 480]} width={1100} trafficDensity={0.7} />
-                    {!d.at && <div className="pick-hint mono">CLICK TO DROP YOUR PIN</div>}
+                    <SpaceMap key={d.area} spaces={[]} onPick={(ll) => set({ ll })} picked={d.ll} center={d.ll ?? AREAS.find(([n]) => n === d.area)[1]} zoom={15} />
+                    {!d.ll && <div className="pick-hint">Tap the map to drop your pin</div>}
                   </div>
-                  {facility && (
-                    <label className="gate-toggle">
-                      <input type="checkbox" checked={d.gate} onChange={(e) => set({ gate: e.target.checked })} />
-                      <span><strong>Verify arrivals at {facility.name} · {facility.gate}</strong><span className="small muted">Renters get a gate pass and the guard checks their plate. Linked from your sticker code.</span></span>
-                    </label>
-                  )}
+                  {d.ll && <p className="small muted">Pin at {d.ll[0].toFixed(5)}, {d.ll[1].toFixed(5)}</p>}
                 </section>
               )}
 
               {step === 3 && (
                 <section className="stack">
                   <h2 className="h2">Pricing & schedule</h2>
+                  {d.type === 'Parking' ? (
+                    <p className="request-note"><Icon name="info" size={16} /><span>Parking is booked by the hour. Drivers pay ৳50 to hold a space and pay for the hours they use when they leave.</span></p>
+                  ) : request ? (
+                    <p className="request-note"><Icon name="info" size={16} /><span>Renters describe what they need to store and you reply with a monthly price. The rate below is shown as a starting price.</span></p>
+                  ) : (
                   <div className="fieldset"><span className="label">How do renters book?</span>
                     <Segmented value={d.per} onChange={(per) => set({ per, rate: '' })} label="Term" options={[{ value: 'hour', label: 'By the hour', icon: 'clock' }, { value: 'month', label: 'Monthly', icon: 'calendar' }]} />
-                    <span className="field-hint">{d.per === 'hour' ? 'Best for docks, yards and parking that sit idle between your own shifts.' : 'Best for storage and shopfronts with longer stays.'}</span>
+                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay ৳50 to hold a spot, then pay for the hours they use when they leave.' : 'Renters book whole months and pay up front.'}</span>
                   </div>
+                  )}
                   <label className="fieldset rate-field"><span className="label">Rate · per {CATEGORIES[d.type].unit} · {d.per === 'hour' ? 'hour' : 'month'}</span>
                     <span className="rate-input"><span className="mono">৳</span><input className="mono" inputMode="numeric" value={d.rate} onChange={(e) => set({ rate: e.target.value.replace(/\D/g, '') })} placeholder={suggestion ? String(suggestion) : '0'} /></span>
                     {suggestion && <button type="button" className="suggest" onClick={() => set({ rate: String(suggestion) })}><Icon name="sparkle" size={14} />Nearby average {taka(suggestion)} · use it</button>}
@@ -185,7 +208,7 @@ export default function ListingWizard() {
                   <dl className="review">
                     {[['Type', d.type], ['Name', d.name], ['Capacity', `${d.capacity} ${CATEGORIES[d.type].unit}`], ['Location', d.area], ['Rate', `${taka(Number(d.rate))} per ${CATEGORIES[d.type].unit} · ${d.per === 'hour' ? 'hour' : 'month'}`],
                       ...(d.per === 'hour' ? [['Hours', `${String(d.opens).padStart(2, '0')}:00–${String(d.closes).padStart(2, '0')}:00 daily for 14 days`]] : []),
-                      ['Gate check', d.gate ? `${facility.name} · plate verified` : 'Not linked'], ['Amenities', d.amenities.join(', ') || '—']].map(([k, v]) => (
+                      ['Photos', `${d.photos.length} uploaded`], ['Booking', request ? 'On request: you reply with a price' : d.per === 'hour' ? '৳50 hold, pay per use on exit' : 'Monthly, paid up front'], ['Amenities', d.amenities.join(', ') || '—']].map(([k, v]) => (
                       <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>
                     ))}
                   </dl>

@@ -1,25 +1,52 @@
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
+import { amountText, renterName, whenText } from '../lib/booking.js';
 import { cx, normalizePlate, taka } from '../lib/format.js';
-import { spaceById, useApp } from '../lib/store.js';
-import { dayKey, dayName, rangeLabel, shortDate } from '../lib/time.js';
+import { setQuery } from '../lib/router.js';
+import { unitOf } from '../lib/space.js';
+import { actions, spaceById, useApp } from '../lib/store.js';
+import { dayKey, relativeTime, shortDate } from '../lib/time.js';
 import { Empty, Plate, Status } from '../ui/bits.jsx';
-import { Blueprint } from '../ui/Blueprint.jsx';
+import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
-import { Sheet } from '../ui/overlay.jsx';
+import { Sheet, toast } from '../ui/overlay.jsx';
 import { BookingSummary } from './widgets.jsx';
 import './host.css';
 import './listings.css';
+import '../pages/booking.css';
 
-const FILTERS = [['today', 'Today'], ['upcoming', 'Upcoming'], ['past', 'Past'], ['cancelled', 'Cancelled']];
+const FILTERS = [['today', 'Today'], ['requests', 'Requests'], ['upcoming', 'Upcoming'], ['past', 'Past'], ['closed', 'Cancelled']];
 
-function when(b) {
-  return b.kind === 'hourly' ? b.date : b.start;
+function QuoteForm({ b, space, onDone }) {
+  const [monthly, setMonthly] = useState(String(Math.round(space.rate * (space.type === 'Container Storage' ? 1 : 2000))));
+  const [note, setNote] = useState('');
+  const value = Number(monthly);
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (value <= 0) return; actions.quoteRequest(b.ref, value, note.trim()); toast('Price sent to the renter', { icon: 'arrowUpRight' }); onDone(); }}>
+      <div className="quote-request">
+        <div className="kv"><dt>Storing</dt><dd>{b.goods}</dd></div>
+        <div className="kv"><dt>Amount</dt><dd>{b.size}</dd></div>
+        <div className="kv"><dt>Term</dt><dd>{b.months} months from {shortDate(b.start)}</dd></div>
+        {b.note && <div className="kv"><dt>Note</dt><dd>{b.note}</dd></div>}
+      </div>
+      <label className="fieldset"><span className="label">Monthly price (৳)</span>
+        <input className="field" inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value.replace(/\D/g, ''))} data-autofocus />
+        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)}. Renter pays {taka(value * b.months)} for {b.months} months plus a 2% fee.</span>
+      </label>
+      <label className="fieldset"><span className="label">Message to the renter (optional)</span>
+        <textarea className="field" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Where their goods will go, access times, equipment…" />
+      </label>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn ghost" onClick={() => { actions.declineRequest(b.ref); toast('Request declined', { icon: 'close' }); onDone(); }}>Decline</button>
+        <button className="btn signal" disabled={value <= 0}>Send price</button>
+      </div>
+    </form>
+  );
 }
 
-export default function Reservations() {
+export default function Reservations({ query }) {
   const st = useApp();
-  const [filter, setFilter] = useState('today');
+  const filter = FILTERS.some(([id]) => id === query.tab) ? query.tab : 'today';
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
   const today = dayKey();
@@ -27,68 +54,69 @@ export default function Reservations() {
   const all = st.bookings.filter((b) => mine.has(b.spaceId));
 
   const groups = useMemo(() => {
-    const g = { today: [], upcoming: [], past: [], cancelled: [] };
+    const g = { today: [], requests: [], upcoming: [], past: [], closed: [] };
     for (const b of all) {
-      if (b.status === 'cancelled') g.cancelled.push(b);
+      if (['cancelled', 'expired', 'declined'].includes(b.status)) g.closed.push(b);
+      else if (b.kind === 'request' && (b.status === 'requested' || b.status === 'quoted')) g.requests.push(b);
       else if (b.kind === 'hourly' && b.date === today) g.today.push(b);
-      else if (b.status === 'completed' || when(b) < today) g.past.push(b);
+      else if (b.status === 'completed' || (b.date ?? b.start) < today) g.past.push(b);
       else g.upcoming.push(b);
     }
+    const key = (b) => b.date ?? b.start;
     g.today.sort((a, b) => a.from - b.from);
-    g.upcoming.sort((a, b) => when(a).localeCompare(when(b)));
-    g.past.sort((a, b) => when(b).localeCompare(when(a)));
+    g.requests.sort((a, b) => (a.status === 'requested' ? 0 : 1) - (b.status === 'requested' ? 0 : 1) || b.createdAt - a.createdAt);
+    g.upcoming.sort((a, b) => key(a).localeCompare(key(b)));
+    g.past.sort((a, b) => key(b).localeCompare(key(a)));
     return g;
   }, [all, today]);
 
   const needle = q.trim().toLowerCase();
-  const rows = groups[filter].filter((b) => !needle || b.ref.toLowerCase().includes(needle) || b.renter.toLowerCase().includes(needle) || normalizePlate(b.plate).includes(normalizePlate(q)));
-  const gross = groups[filter].reduce((s, b) => s + b.subtotal, 0);
+  const rows = groups[filter].filter((b) => !needle || b.ref.toLowerCase().includes(needle) || renterName(b, st).toLowerCase().includes(needle)
+    || (b.plate && normalizePlate(b.plate).includes(normalizePlate(q))));
   const openB = open && st.bookings.find((b) => b.ref === open);
+  const openSpace = openB && spaceById(st, openB.spaceId);
 
   return (
     <div className="page">
       <header className="page-head">
-        <div><span className="label">{all.length} total · {taka(gross)} gross in view</span><h1 className="h1">Reservations</h1></div>
-        <button className="btn ghost" onClick={() => window.open('#/gate', '_blank')}><Icon name="barrier" />Open gate console</button>
-      </header>
-      <div className="row between wrap" style={{ marginBottom: 6 }}>
-        <div className="tabs-row" role="tablist" style={{ borderBottom: 0 }}>
-          {FILTERS.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={filter === id} className={cx('tab-btn', filter === id && 'on')} onClick={() => setFilter(id)}>
-              {label}<span className="count">{groups[id].length}</span>
-              {filter === id && <motion.span layoutId="res-tab" className="tab-bar" />}
-            </button>
-          ))}
-        </div>
-        <label className="searchbox" style={{ height: 40, width: 300 }}>
-          <Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ref, renter or plate digits" aria-label="Filter reservations" />
+        <div><h1 className="h1">Reservations</h1><p className="muted">{all.length} across your listings</p></div>
+        <label className="searchbox" style={{ height: 40, width: 280 }}>
+          <Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Reference, renter or plate" aria-label="Filter reservations" />
         </label>
+      </header>
+      <div className="tabs-row" role="tablist">
+        {FILTERS.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={filter === id} className={cx('tab-btn', filter === id && 'on')} onClick={() => setQuery({ tab: id === 'today' ? '' : id })}>
+            {label}<span className="count">{groups[id].length}</span>
+            {filter === id && <motion.span layoutId="res-tab" className="tab-bar" />}
+          </button>
+        ))}
       </div>
       {rows.length === 0 ? (
-        <Empty icon="calendar" title="Nothing here" body={needle ? 'No reservation matches that search.' : 'Reservations for your listings appear here as renters book.'} />
+        <div style={{ marginTop: 20 }}><Empty icon="calendar" title="Nothing here" body={needle ? 'No reservation matches that search.' : 'Bookings for your listings appear here.'} /></div>
       ) : (
-        <div className="list">
-          {rows.map((b, i) => {
+        <div className="stack" style={{ marginTop: 16 }}>
+          {rows.map((b) => {
             const sp = spaceById(st, b.spaceId);
             return (
-              <motion.div key={b.ref} className="list-row res-full" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                <button className="row-link" onClick={() => setOpen(b.ref)} aria-label={`Open ${b.ref}`} />
-                <div className="list-thumb"><Blueprint type={sp.type} seed={sp.id} label={sp.name} /></div>
-                <div>
-                  <div className="row" style={{ gap: 8 }}><span className="mono small" style={{ fontWeight: 700 }}>{b.ref}</span><Status status={b.status} /></div>
-                  <strong>{b.renter === 'you' ? 'Rahman Apparel Sourcing' : b.renter}</strong>
-                  <p className="small muted">{sp.name}{b.bay ? ` · ${b.bay}` : ''}</p>
+              <button key={b.ref} className={cx('strip res-strip', b.status === 'requested' && 'strip-quoted')} onClick={() => setOpen(b.ref)}>
+                <div className="strip-art"><SpacePhoto space={sp} /></div>
+                <div className="grow strip-main">
+                  <div className="row" style={{ gap: 8 }}><Status status={b.status} /><span className="tiny muted mono">{b.ref}</span></div>
+                  <strong className="h3">{renterName(b, st)}</strong>
+                  <span className="small muted">{sp.name} · {whenText(b)}</span>
                 </div>
-                <div className="mono small res-when">{b.kind === 'hourly' ? <>{dayName(b.date)}<br />{rangeLabel(b.from, b.to)}</> : <>From {shortDate(b.start)}<br />{b.months} mo · ×{b.qty}</>}</div>
-                <Plate plate={b.plate} size="sm" />
-                <strong className="mono">{taka(b.subtotal)}</strong>
-              </motion.div>
+                {b.plate && <Plate plate={b.plate} size="sm" />}
+                <span className="strip-amount">{b.status === 'requested' ? 'Reply with a price' : amountText(b)}</span>
+              </button>
             );
           })}
         </div>
       )}
-      <Sheet open={!!openB} onClose={() => setOpen(null)} title="Reservation" eyebrow={openB ? spaceById(st, openB.spaceId).name : ''} width={460}>
-        {openB && <BookingSummary b={openB} space={spaceById(st, openB.spaceId)} />}
+      <Sheet open={!!openB} onClose={() => setOpen(null)} title={openB?.status === 'requested' ? 'Reply with a price' : 'Booking'} eyebrow={openB ? `${renterName(openB, st)} · ${relativeTime(openB.createdAt)}` : ''} width={480}>
+        {openB && (openB.status === 'requested'
+          ? <QuoteForm b={openB} space={openSpace} onDone={() => setOpen(null)} />
+          : <BookingSummary b={openB} space={openSpace} renter={renterName(openB, st)} />)}
       </Sheet>
     </div>
   );

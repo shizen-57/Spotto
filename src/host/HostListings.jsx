@@ -2,9 +2,9 @@ import { motion } from 'motion/react';
 import { cx, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
 import { capacityLabel, priceParts } from '../lib/space.js';
-import { actions, dayAvailability, isActive, occupancy, useApp } from '../lib/store.js';
+import { actions, dayAvailability, isLive, occupancy, useApp } from '../lib/store.js';
 import { addDays, dayKey } from '../lib/time.js';
-import { Blueprint } from '../ui/Blueprint.jsx';
+import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { toast } from '../ui/overlay.jsx';
 import './host.css';
@@ -25,7 +25,7 @@ function weekUse(st, sp) {
   for (let d = 0; d < 7; d++) {
     const day = addDays(dayKey(), d);
     const a = dayAvailability(st, sp, day);
-    const o = occupancy(st, sp.id, day);
+    const o = occupancy(st, sp, day);
     for (let i = 0; i < 48; i++) if (a[i] === '1') { open += sp.capacity; used += Math.min(o[i], sp.capacity); }
   }
   return { open: open / 2, pct: open ? Math.round((used / open) * 100) : 0 };
@@ -42,15 +42,14 @@ export default function HostListings() {
       </header>
       <div className="listing-grid">
         {mine.map((sp, i) => {
-          const bookings = st.bookings.filter((b) => b.spaceId === sp.id && isActive(b));
+          const bookings = st.bookings.filter((b) => b.spaceId === sp.id && isLive(b));
           const revenue = bookings.reduce((s, b) => s + b.subtotal, 0);
           const use = weekUse(st, sp);
           const price = priceParts(sp);
           return (
             <motion.article key={sp.id} className={cx('listing', sp.status !== 'live' && 'paused')} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
               <div className="listing-art" onClick={() => navigate(`/host/listing/${sp.id}`)}>
-                <Blueprint type={sp.type} seed={sp.id} label={sp.name} />
-                <span className="space-card-code mono">{sp.type.toUpperCase()}</span>
+                <SpacePhoto space={sp} />
                 {sp.status !== 'live' && <span className="listing-paused-stamp">Paused</span>}
               </div>
               <div className="listing-body">

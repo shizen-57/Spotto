@@ -1,80 +1,79 @@
-import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, FACILITIES, HOSTS, photoUrl } from '../lib/data.js';
+import { ADVANCE, HOLD_MINUTES, HOSTS } from '../lib/data.js';
 import { cx, num, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
-import { capacityLabel, distanceKm, pinLabel, priceParts, qtyBounds, unitOf } from '../lib/space.js';
-import { quote, slotStates, spaceById, useApp } from '../lib/store.js';
-import { addDays, dayKey, dayName, durationLabel, shortDate, slotLabel, SLOT } from '../lib/time.js';
-import { CityMap } from '../map/CityMap.jsx';
-import { Segmented, Stepper, Ticker } from '../ui/bits.jsx';
-import { Blueprint } from '../ui/Blueprint.jsx';
+import { capacityLabel, distanceKm, isRequestOnly, pinLabel, priceParts, qtyBounds, unitOf } from '../lib/space.js';
+import { actions, arrivalStates, freeNow, monthlyQuote, spaceById, useApp } from '../lib/store.js';
+import { addDays, dayKey, dayName, hhmm, shortDate, SLOT } from '../lib/time.js';
+import { SpaceMap } from '../map/SpaceMap.jsx';
+import { Segmented, Stepper } from '../ui/bits.jsx';
+import { Gallery } from '../ui/Gallery.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { Sheet, toast } from '../ui/overlay.jsx';
 import { SaveButton } from '../ui/SpaceCard.jsx';
-import { TimeRuler } from '../ui/TimeRuler.jsx';
 import NotFound from './NotFound.jsx';
 import './detail.css';
 
-function firstOpenRun(states, minLen = 2) {
-  for (let i = 0; i < 48; i++) {
-    if (states[i] !== 'open') continue;
-    let j = i;
-    while (j < 48 && states[j] === 'open' && j - i < minLen) j++;
-    if (j - i >= 1) return { from: i, to: j };
-  }
-  return null;
-}
+const PERIODS = [['Night', 0, 12], ['Morning', 12, 24], ['Afternoon', 24, 34], ['Evening', 34, 48]];
 
 function HourlyBooker({ space }) {
   const st = useApp();
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(dayKey(), i)), []);
-  const dayStates = useMemo(() => Object.fromEntries(days.map((d) => [d, slotStates(st, space, d)])), [st, space, days]);
-  const firstDay = days.find((d) => dayStates[d].includes('open')) ?? days[0];
-  const [day, setDay] = useState(firstDay);
-  const states = dayStates[day];
-  const [sel, setSel] = useState(() => firstOpenRun(dayStates[firstDay], 2));
-
-  useEffect(() => {
-    // Keep the selection valid when the day changes or another tab books a slot.
-    if (!sel || states.slice(sel.from, sel.to).some((s) => s !== 'open')) setSel(firstOpenRun(states, 2));
-  }, [day, states]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const q = sel ? quote(space, { from: sel.from * SLOT, to: sel.to * SLOT }) : null;
-  const openCount = (d) => dayStates[d].filter((s) => s === 'open').length;
+  const states = useMemo(() => Object.fromEntries(days.map((d) => [d, arrivalStates(st, space, d)])), [st, space, days]);
+  const [day, setDay] = useState(() => days.find((d) => states[d].includes('open')) ?? days[0]);
+  const [slot, setSlot] = useState(null);
+  const today = states[day];
+  // Only offer parts of the day that have times to choose; start on the first one with a free time.
+  const periods = PERIODS.filter(([, a, z]) => today.slice(a, z).some((x) => x === 'open' || x === 'full'));
+  const firstOpen = periods.find(([, a, z]) => today.slice(a, z).includes('open'))?.[0] ?? periods[0]?.[0];
+  const [period, setPeriod] = useState(firstOpen);
+  useEffect(() => { if (!periods.some(([n]) => n === period)) setPeriod(firstOpen); }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (slot != null && today[slot] !== 'open') setSlot(null); }, [today, slot]);
+  const free = freeNow(st, space);
 
   return (
     <>
-      <div className="day-strip" role="radiogroup" aria-label="Day">
-        {days.map((d) => {
-          const n = openCount(d);
-          return (
-            <button key={d} role="radio" aria-checked={d === day} className={cx('day-chip', d === day && 'on', !n && 'none')} onClick={() => setDay(d)}>
-              <span className="label">{dayName(d)}</span>
-              <strong className="mono">{shortDate(d).split(' ')[0]}</strong>
-              <span className="day-bar"><span style={{ width: `${Math.min(100, (n / 26) * 100)}%` }} /></span>
-            </button>
-          );
-        })}
+      {free != null && <p className={cx('free-now', free > 0 && 'on')}><span className="dot" />{free > 0 ? `${free} of ${space.capacity} free right now` : 'Full or closed right now'}</p>}
+      <div className="fieldset">
+        <span className="label">Day</span>
+        <div className="day-strip" role="radiogroup" aria-label="Day">
+          {days.map((d) => {
+            const n = states[d].filter((x) => x === 'open').length;
+            return (
+              <button key={d} role="radio" aria-checked={d === day} className={cx('day-chip', d === day && 'on', !n && 'none')} onClick={() => {
+                const st2 = states[d];
+                setDay(d); setSlot(null);
+                setPeriod(PERIODS.find(([, a, z]) => st2.slice(a, z).includes('open'))?.[0]);
+              }}>
+                <span className="day-name">{dayName(d)}</span>
+                <strong>{shortDate(d).split(' ')[0]}</strong>
+              </button>
+            );
+          })}
+        </div>
       </div>
-      {states.includes('open') || states.includes('full') || states.includes('past') ? (
-        <TimeRuler states={states} value={sel} onChange={setSel} isToday={day === dayKey()} />
-      ) : (
-        <p className="closed-note">Closed on {dayName(day).toLowerCase() === 'today' ? 'today' : dayName(day)}. Pick another day.</p>
-      )}
-      <div className="booker-sum">
-        {sel ? (
-          <>
-            <div className="kv"><dt>Window</dt><dd className="mono">{slotLabel(sel.from)}–{sel.to >= 48 ? '24:00' : slotLabel(sel.to)} · {durationLabel((sel.to - sel.from) * SLOT)}</dd></div>
-            <div className="kv"><dt>{q.basis}</dt><dd className="mono">{taka(q.subtotal)}</dd></div>
-            <div className="kv"><dt>Service fee · 2%</dt><dd className="mono">{taka(q.fee)}</dd></div>
-            <div className="booker-total"><span>Total</span><strong className="mono"><Ticker value={q.total} format={taka} duration={0.5} /></strong></div>
-          </>
-        ) : <p className="muted small">Drag across the open slots to choose a window.</p>}
+      <div className="fieldset">
+        <span className="label">Arrival time</span>
+        {today.includes('open') ? <>
+          {periods.length > 1 && <Segmented size="sm" value={period} onChange={setPeriod} label="Part of day" options={periods.map(([n]) => n)} />}
+          {periods.filter(([n]) => n === period).map(([name, a, z]) => (
+            <div key={name} className="slot-grid">
+              {today.slice(a, z).map((x, k) => [a + k, x]).filter(([, x]) => x === 'open' || x === 'full').map(([i, x]) => (
+                <button key={i} className={cx('time-chip', slot === i && 'on')} disabled={x !== 'open'} onClick={() => setSlot(i)} aria-pressed={slot === i}>
+                  {hhmm(i * SLOT)}
+                </button>
+              ))}
+            </div>
+          ))}
+        </> : <p className="closed-note">No free arrival times on {dayName(day) === 'Today' ? 'today' : dayName(day)}.</p>}
       </div>
-      <button className="btn signal lg block" disabled={!sel}
-        onClick={() => navigate(`/book/${space.id}?date=${day}&from=${sel.from * SLOT}&to=${sel.to * SLOT}`)}>
-        Reserve {sel ? durationLabel((sel.to - sel.from) * SLOT) : ''}<Icon name="arrow" />
+      <div className="hold-rules">
+        <p><Icon name="check" size={15} stroke={2.2} /><span>Pay <strong>{taka(ADVANCE)}</strong> now to hold a spot.</span></p>
+        <p><Icon name="clock" size={15} stroke={2.2} /><span>We hold it until {slot != null ? <strong>{hhmm(slot * SLOT + HOLD_MINUTES)}</strong> : `${HOLD_MINUTES} min after your arrival time`}. After that it’s released and the advance is kept.</span></p>
+        <p><Icon name="coins" size={15} stroke={2.2} /><span>When you leave, pay {taka(space.rate)}/h for the time used, in 30-minute steps. The {taka(ADVANCE)} is deducted.</span></p>
+      </div>
+      <button className="btn signal lg block" disabled={slot == null} onClick={() => navigate(`/book/${space.id}?date=${day}&from=${slot * SLOT}`)}>
+        {slot == null ? 'Choose an arrival time' : `Hold for ${taka(ADVANCE)} · arrive ${hhmm(slot * SLOT)}`}
       </button>
     </>
   );
@@ -83,17 +82,19 @@ function HourlyBooker({ space }) {
 function MonthlyBooker({ space }) {
   const bounds = qtyBounds(space);
   const unit = unitOf(space);
+  const single = space.capacity === 1;
   const [qty, setQty] = useState(unit === 'sq ft' ? Math.min(1000, space.capacity) : 1);
   const [months, setMonths] = useState(3);
   const [start, setStart] = useState(addDays(dayKey(), 7));
-  const q = quote(space, { qty, months });
+  const q = monthlyQuote(space, qty, months);
   return (
     <>
-      <div className="fieldset">
-        <span className="label">{unit === 'sq ft' ? 'Floor area' : `${unit[0].toUpperCase()}${unit.slice(1)}s`}</span>
-        <Stepper value={qty} onChange={setQty} {...bounds} label="Quantity" suffix={unit === 'sq ft' ? 'sq ft' : `of ${space.capacity}`} />
-        {unit === 'sq ft' && <input type="range" className="range" min={bounds.min} max={bounds.max} step={bounds.step} value={qty} onChange={(e) => setQty(Number(e.target.value))} aria-label="Floor area" />}
-      </div>
+      {!single && (
+        <div className="fieldset">
+          <span className="label">{unit === 'sq ft' ? 'Floor area' : `Number of ${unit}s`}</span>
+          <Stepper value={qty} onChange={setQty} {...bounds} label="Quantity" suffix={unit === 'sq ft' ? 'sq ft' : `of ${space.capacity}`} />
+        </div>
+      )}
       <div className="fieldset">
         <span className="label">Term</span>
         <Segmented value={months} onChange={setMonths} label="Months" options={[1, 3, 6, 12].map((m) => ({ value: m, label: `${m} mo` }))} />
@@ -102,30 +103,60 @@ function MonthlyBooker({ space }) {
         <span className="label">Move-in date</span>
         <input type="date" className="field" value={start} min={dayKey()} onChange={(e) => e.target.value && setStart(e.target.value)} />
       </label>
-      <div className="booker-sum">
-        <div className="kv"><dt>{q.basis}</dt><dd className="mono">{taka(q.subtotal)}</dd></div>
-        <div className="kv"><dt>Service fee · 2%</dt><dd className="mono">{taka(q.fee)}</dd></div>
-        <div className="booker-total"><span>Total for {months} {months === 1 ? 'month' : 'months'}</span><strong className="mono"><Ticker value={q.total} format={taka} duration={0.5} /></strong></div>
-      </div>
-      <button className="btn signal lg block" onClick={() => navigate(`/book/${space.id}?qty=${qty}&months=${months}&start=${start}`)}>
-        Reserve {unit === 'sq ft' ? `${num(qty)} sq ft` : `${qty} ${unit}${qty > 1 ? 's' : ''}`}<Icon name="arrow" />
-      </button>
+      <dl className="booker-sum">
+        <div className="kv"><dt>{single ? '' : `${num(qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (qty > 1 ? 's' : '')} × `}{months} mo × {taka(space.rate)}</dt><dd>{taka(q.subtotal)}</dd></div>
+        <div className="kv"><dt>Service fee (2%)</dt><dd>{taka(q.fee)}</dd></div>
+        <div className="booker-total"><span>Total</span><strong>{taka(q.total)}</strong></div>
+      </dl>
+      <button className="btn signal lg block" onClick={() => navigate(`/book/${space.id}?qty=${qty}&months=${months}&start=${start}`)}>Continue to payment</button>
     </>
+  );
+}
+
+const GOODS = ['Palletised goods', 'Machinery or equipment', 'Raw materials', 'Finished goods', 'Vehicles or trailers', 'Other'];
+
+function RequestBooker({ space }) {
+  const [form, setForm] = useState({ start: addDays(dayKey(), 7), months: 3, goods: GOODS[0], size: '', note: '' });
+  const set = (p) => setForm((f) => ({ ...f, ...p }));
+  const valid = form.size.trim().length >= 3;
+  const submit = (e) => {
+    e.preventDefault();
+    if (!valid) return;
+    const b = actions.requestSpace(space, { ...form, size: form.size.trim(), note: form.note.trim() });
+    toast('Request sent. You’ll get a price from the host.', { icon: 'arrowUpRight' });
+    navigate(`/trips/${b.ref}`);
+  };
+  return (
+    <form className="stack" onSubmit={submit}>
+      <p className="request-note"><Icon name="info" size={16} /><span>The layout of this {space.type.toLowerCase()} varies, so tell the host what you need to store. They reply with a monthly price. You pay only if you accept it.</span></p>
+      <label className="fieldset"><span className="label">What will you store?</span>
+        <select className="field" value={form.goods} onChange={(e) => set({ goods: e.target.value })}>{GOODS.map((g) => <option key={g}>{g}</option>)}</select>
+      </label>
+      <label className="fieldset"><span className="label">Roughly how much?</span>
+        <input className="field" value={form.size} onChange={(e) => set({ size: e.target.value })} placeholder={space.type === 'Container Storage' ? 'e.g. One 20 ft container' : 'e.g. 40 pallets, two machines'} />
+      </label>
+      <div className="two-col">
+        <label className="fieldset"><span className="label">From</span><input type="date" className="field" value={form.start} min={dayKey()} onChange={(e) => e.target.value && set({ start: e.target.value })} /></label>
+        <label className="fieldset"><span className="label">For</span>
+          <select className="field" value={form.months} onChange={(e) => set({ months: Number(e.target.value) })}>{[1, 2, 3, 6, 12].map((m) => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''}</option>)}</select>
+        </label>
+      </div>
+      <label className="fieldset"><span className="label">Anything else? (optional)</span><textarea className="field" rows={3} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder="Access times, forklift needs, cover…" /></label>
+      <button className="btn signal lg block" disabled={!valid}>Send request</button>
+      <p className="tiny muted center">Indicative price: {taka(space.rate)} per {unitOf(space)} per month.</p>
+    </form>
   );
 }
 
 function MessageHost({ open, onClose, host, space }) {
   const [text, setText] = useState('');
-  const prompts = ['Is there forklift support on site?', 'Can a 10-ton truck turn in the yard?', 'Do you invoice monthly with VAT?'];
+  const prompts = ['Is there forklift support?', 'Can a 10-ton truck get in?', 'Do you invoice monthly?'];
   return (
     <Sheet open={open} onClose={onClose} title={`Message ${host.name.split(' ')[0]}`} eyebrow={space.name}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; onClose(); setText(''); toast(`Sent to ${host.name}. Typical reply in ${host.response}.`, { icon: 'arrowUpRight' }); }}>
-        <div className="row wrap" style={{ gap: 6 }}>
-          {prompts.map((p) => <button type="button" key={p} className="chip" onClick={() => setText(p)}>{p}</button>)}
-        </div>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!text.trim()) return; onClose(); setText(''); toast(`Sent to ${host.name}. Usually replies in ${host.response}.`, { icon: 'arrowUpRight' }); }}>
+        <div className="row wrap" style={{ gap: 6 }}>{prompts.map((p) => <button type="button" key={p} className="chip" onClick={() => setText(p)}>{p}</button>)}</div>
         <textarea className="field" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about access, equipment or terms…" data-autofocus aria-label="Message" />
-        <p className="tiny muted">Demo only: messages are not delivered to anyone.</p>
-        <button className="btn signal" disabled={!text.trim()}>Send message<Icon name="arrow" /></button>
+        <button className="btn signal" disabled={!text.trim()}>Send message</button>
       </form>
     </Sheet>
   );
@@ -134,40 +165,39 @@ function MessageHost({ open, onClose, host, space }) {
 export default function SpaceDetail({ params }) {
   const st = useApp();
   const space = spaceById(st, params.id);
-  const [tab, setTab] = useState('plan');
+  const [tab, setTab] = useState('photos');
   const [messaging, setMessaging] = useState(false);
   if (!space) return <NotFound />;
   const host = HOSTS[space.host] ?? HOSTS.h1;
   const price = priceParts(space);
-  const facility = space.gate ? FACILITIES[space.gate] : null;
-  const tabs = [{ value: 'plan', label: 'Plan', icon: 'layers' }, ...(space.photo ? [{ value: 'photo', label: 'Photo', icon: 'camera' }] : []), { value: 'map', label: 'Location', icon: 'pin' }];
+  const request = isRequestOnly(space);
+  const tabs = [{ value: 'photos', label: 'Photos' }, { value: 'map', label: 'Map' }];
 
   const share = async () => {
-    const url = window.location.href;
-    try { await navigator.clipboard.writeText(url); toast('Link copied to clipboard', { icon: 'link' }); }
-    catch { toast('Copy failed. The address bar has the link.', { tone: 'stop', icon: 'alert' }); }
+    try { await navigator.clipboard.writeText(window.location.href); toast('Link copied', { icon: 'link' }); }
+    catch { toast('Couldn’t copy. Use the address bar.', { tone: 'stop', icon: 'alert' }); }
   };
 
   return (
     <div className="page detail">
       <nav className="crumbs" aria-label="Breadcrumb">
         <a href="#/explore">Explore</a><Icon name="chevron" size={12} />
-        <a href={`#/explore?cat=${encodeURIComponent(space.type)}`}>{space.type}</a><Icon name="chevron" size={12} />
-        <span aria-current="page">{space.name}</span>
+        <a href={`#/explore?cat=${encodeURIComponent(space.type)}`}>{space.type}</a>
       </nav>
 
       <div className="detail-grid">
         <div className="detail-main">
           <header className="detail-head">
-            <div className="row wrap" style={{ gap: 8 }}>
-              <span className="tag ink">{CATEGORIES[space.type].code} · {space.type}</span>
-              {space.per === 'hour' && <span className="tag go"><Icon name="clock" size={12} stroke={2} />Bookable by the hour</span>}
-              {space.host === 'you' && <span className="tag amber">Your listing</span>}
+            <div className="row wrap" style={{ gap: 6 }}>
+              <span className="tag">{space.type}</span>
+              {space.per === 'hour' && <span className="tag go">By the hour</span>}
+              {request && <span className="tag amber">Price on request</span>}
+              {space.host === 'you' && <span className="tag signal">Your listing</span>}
             </div>
-            <h1 className="h1 detail-title">{space.name}</h1>
+            <h1 className="h1">{space.name}</h1>
             <div className="detail-sub">
               <span><Icon name="pin" size={15} />{space.area} · {distanceKm(space).toFixed(1)} km away</span>
-              {space.rating && <span className="stars"><Icon name="star" size={14} />{space.rating.toFixed(1)} · {space.reviews} reviews</span>}
+              {space.rating && <span className="stars"><Icon name="star" size={14} />{space.rating.toFixed(1)} ({space.reviews})</span>}
               <span className="detail-actions">
                 <SaveButton id={space.id} />
                 <button className="btn icon sm quiet" onClick={share} aria-label="Copy link"><Icon name="share" /></button>
@@ -175,18 +205,15 @@ export default function SpaceDetail({ params }) {
             </div>
           </header>
 
-          <div className="detail-media">
-            <AnimatePresence mode="wait">
-              <motion.div key={tab} className="detail-media-inner" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-                {tab === 'plan' && <Blueprint type={space.type} seed={space.id} label={space.name} className="detail-bp" />}
-                {tab === 'photo' && <img src={photoUrl(space.photo)} alt={`Interior of ${space.name}`} className="detail-photo" />}
-                {tab === 'map' && <CityMap mode="mini" spaces={[space]} selectedId={space.id} center={space.at} width={620} pinLabel={pinLabel} trafficDensity={0.6} />}
-              </motion.div>
-            </AnimatePresence>
-            <div className="detail-media-tabs"><Segmented size="sm" value={tab} onChange={setTab} options={tabs} label="Media" /></div>
-            {tab === 'plan' && <span className="detail-sheet mono">DWG {CATEGORIES[space.type].code}-{String(space.id).padStart(3, '0')} · NOT TO SCALE</span>}
-            {tab === 'photo' && <span className="detail-sheet mono">ILLUSTRATIVE IMAGE</span>}
+          <div className="detail-media-bar">
+            <Segmented size="sm" value={tab} onChange={setTab} options={tabs} label="Media" />
+            {tab === 'map' && <span className="tiny muted">Approximate location</span>}
           </div>
+          {tab === 'photos' ? <Gallery space={space} /> : (
+            <div className="detail-media">
+              <SpaceMap spaces={[space]} selectedId={space.id} center={space.ll} zoom={16} pinLabel={pinLabel} />
+            </div>
+          )}
 
           <section className="spec-sheet" aria-label="Specifications">
             <div className="spec"><span className="label">Capacity</span><strong>{capacityLabel(space)}</strong></div>
@@ -194,52 +221,35 @@ export default function SpaceDetail({ params }) {
           </section>
 
           <section className="detail-section">
-            <h2 className="h2">About the space</h2>
+            <h2 className="h2">About this space</h2>
             <p className="lede">{space.desc}</p>
-            {space.detail && <p className="muted" style={{ marginTop: 10 }}><strong>{space.detail[0]}:</strong> {space.detail[1]}</p>}
-            <ul className="amenities">
-              {space.amenities.map((a) => <li key={a}><Icon name="check" size={15} stroke={2.2} />{a}</li>)}
-            </ul>
+            <ul className="amenities">{space.amenities.map((a) => <li key={a}><Icon name="check" size={15} stroke={2.2} />{a}</li>)}</ul>
           </section>
 
-          {facility && (
-            <section className="detail-section gate-explainer">
-              <div className="gate-explainer-icon"><Icon name="shield" size={22} /></div>
-              <div>
-                <h2 className="h3">Arrive with a gate pass</h2>
-                <p className="muted small">{facility.name} · {facility.gate}. Your booking includes a pass with a QR code. The guard scans your registration plate and checks the window. Drivers do not need to call ahead.</p>
-              </div>
-            </section>
-          )}
-
           <section className="detail-section host-card">
-            <span className="host-avatar">{host.name.split(' ').map((p) => p[0]).join('')}</span>
+            <span className="avatar lg">{host.name.split(' ').map((p) => p[0]).join('')}</span>
             <div className="grow">
-              <p className="label">Hosted by</p>
               <h3 className="h3">{space.host === 'you' ? `${host.name} (you)` : host.name}</h3>
-              <p className="small muted">{host.org} · on Spotto since {host.since} · replies in about {host.response}</p>
+              <p className="small muted">{host.org} · host since {host.since} · replies in about {host.response}</p>
             </div>
             {space.host === 'you'
               ? <button className="btn ghost" onClick={() => navigate(`/host/listing/${space.id}`)}><Icon name="edit" />Manage listing</button>
-              : <button className="btn ghost" onClick={() => setMessaging(true)}><Icon name="arrowUpRight" />Message host</button>}
+              : <button className="btn ghost" onClick={() => setMessaging(true)}>Message host</button>}
           </section>
         </div>
 
-        <aside className="booker" aria-label="Reserve">
+        <aside className="booker" aria-label={request ? 'Request a price' : 'Book'}>
           <div className="booker-card">
-            <div className="booker-price">
-              <strong className="mono">{price.amount}</strong><span className="muted small">{price.unit}</span>
-              {space.instant && <span className="tag signal booker-instant"><Icon name="bolt" size={12} />Instant</span>}
-            </div>
-            {space.per === 'hour' ? <HourlyBooker space={space} /> : <MonthlyBooker space={space} />}
-            <p className="tiny muted center">You won’t be charged yet. Payments are simulated.</p>
+            <div className="booker-price"><strong>{price.amount}</strong><span className="muted small">{price.unit}</span></div>
+            {space.per === 'hour' ? <HourlyBooker space={space} /> : request ? <RequestBooker space={space} /> : <MonthlyBooker space={space} />}
           </div>
         </aside>
       </div>
+
       <div className="mobile-reserve">
-        <span><strong className="mono">{price.amount}</strong> <span className="tiny muted">{price.unit}</span></span>
+        <span><strong>{price.amount}</strong> <span className="tiny muted">{price.unit}</span></span>
         <button className="btn signal" onClick={() => document.querySelector('.booker')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-          {space.per === 'hour' ? 'Choose a time' : 'Reserve'}<Icon name="arrow" size={16} />
+          {space.per === 'hour' ? 'Hold a spot' : request ? 'Request a price' : 'Book'}
         </button>
       </div>
       <MessageHost open={messaging} onClose={() => setMessaging(false)} host={host} space={space} />

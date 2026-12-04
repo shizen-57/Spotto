@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { cx } from '../lib/format.js';
 import { match, navigate, useRoute } from '../lib/router.js';
 import { actions, unreadFor, useApp } from '../lib/store.js';
 import { relativeTime } from '../lib/time.js';
-import { cx } from '../lib/format.js';
 import { Icon, Logo } from '../ui/Icon.jsx';
 import { Popover, toast, Toaster } from '../ui/overlay.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
-import Landing from '../pages/Landing.jsx';
+import Home from '../pages/Home.jsx';
 import Explore from '../pages/Explore.jsx';
 import SpaceDetail from '../pages/SpaceDetail.jsx';
 import Checkout from '../pages/Checkout.jsx';
@@ -19,15 +19,11 @@ import HostOverview from '../host/HostOverview.jsx';
 import HostListings from '../host/HostListings.jsx';
 import ListingWizard from '../host/ListingWizard.jsx';
 import HostListing from '../host/HostListing.jsx';
-import Cameras from '../host/Cameras.jsx';
 import Reservations from '../host/Reservations.jsx';
 import NotFound from '../pages/NotFound.jsx';
 
-const GateConsole = lazy(() => import('../gate/GateConsole.jsx'));
-const Tour = lazy(() => import('../tour/Tour.jsx'));
-
 const ROUTES = [
-  ['/', Landing],
+  ['/', Home],
   ['/explore', Explore],
   ['/space/:id', SpaceDetail],
   ['/book/:id', Checkout],
@@ -39,32 +35,23 @@ const ROUTES = [
   ['/host/listings', HostListings],
   ['/host/new', ListingWizard],
   ['/host/listing/:id', HostListing],
-  ['/host/cameras', Cameras],
   ['/host/reservations', Reservations],
-  ['/gate', GateConsole],
-  ['/tour', Tour],
 ];
 
 export const WORKSPACES = {
   renter: {
-    label: 'Renter', icon: 'search', home: '/explore', blurb: 'Find and book space',
-    tabs: [['/explore', 'Explore', 'map'], ['/trips', 'Bookings', 'ticket'], ['/saved', 'Saved', 'heart'], ['/me', 'Profile', 'user']],
+    label: 'Renting', home: '/',
+    tabs: [['/', 'Home', 'home'], ['/explore', 'Explore', 'map'], ['/trips', 'Bookings', 'ticket'], ['/saved', 'Saved', 'heart']],
+    mobile: [['/', 'Home', 'home'], ['/explore', 'Explore', 'map'], ['/trips', 'Bookings', 'ticket'], ['/saved', 'Saved', 'heart'], ['/me', 'Profile', 'user']],
   },
   host: {
-    label: 'Host', icon: 'warehouse', home: '/host', blurb: 'List space, run your dock',
-    tabs: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Reservations', 'calendar'], ['/host/cameras', 'Cameras', 'camera']],
+    label: 'Hosting', home: '/host',
+    tabs: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Reservations', 'calendar']],
+    mobile: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Bookings', 'calendar'], ['/me', 'Profile', 'user']],
   },
-  gate: { label: 'Gate', icon: 'barrier', home: '/gate', blurb: 'Verify trucks at the gate', tabs: [] },
-  tour: { label: 'Walkthrough', icon: 'play', home: '/tour', blurb: 'One truck, end to end', tabs: [] },
 };
 
-export function workspaceFor(path) {
-  if (path === '/') return null;
-  if (path.startsWith('/host')) return 'host';
-  if (path.startsWith('/gate')) return 'gate';
-  if (path.startsWith('/tour')) return 'tour';
-  return 'renter';
-}
+const workspaceFor = (path) => (path.startsWith('/host') ? 'host' : 'renter');
 
 function resolve(path) {
   for (const [pattern, Component] of ROUTES) {
@@ -75,7 +62,7 @@ function resolve(path) {
 }
 
 function isTabActive(tab, path) {
-  if (tab === '/host') return path === '/host';
+  if (tab === '/' || tab === '/host') return path === tab;
   if (tab === '/explore') return path === '/explore' || path.startsWith('/space') || path.startsWith('/book');
   return path === tab || path.startsWith(tab + '/');
 }
@@ -87,52 +74,45 @@ function Notifications({ to }) {
   return (
     <Popover className="notif" trigger={({ toggle, open }) => (
       <button className="btn icon ghost bell" aria-label={`Notifications, ${unread} unread`} aria-expanded={open}
-        onClick={() => { toggle(); if (!open && unread) setTimeout(() => actions.markRead(to), 1400); }}>
+        onClick={() => { toggle(); if (!open && unread) setTimeout(() => actions.markRead(to), 1200); }}>
         <Icon name="bell" />
-        <AnimatePresence>{unread > 0 && (
-          <motion.span className="badge num" key={unread} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }}
-            transition={{ type: 'spring', stiffness: 600, damping: 20 }}>{unread}</motion.span>)}
-        </AnimatePresence>
+        {unread > 0 && <span className="badge num">{unread}</span>}
       </button>
     )}>
-      <div className="notif-head row between"><span className="label">Notifications</span><span className="tiny muted">{items.length ? 'Synced across tabs' : ''}</span></div>
-      {items.length === 0 && <p className="muted small notif-empty">Nothing yet. Activity from bookings and the gate lands here.</p>}
+      <div className="notif-head"><span className="h3">Notifications</span></div>
+      {items.length === 0 && <p className="muted small notif-empty">Nothing yet. Booking updates appear here.</p>}
       {items.map((n) => (
         <button key={n.id} className={cx('notif-item', !n.read && 'unread')} data-close onClick={() => n.href && navigate(n.href)}>
           <span className="notif-dot" />
           <span className="grow"><strong>{n.title}</strong><span className="muted small">{n.body}</span></span>
-          <span className="tiny muted mono">{relativeTime(n.at)}</span>
+          <span className="tiny muted">{relativeTime(n.at)}</span>
         </button>
       ))}
     </Popover>
   );
 }
 
-function WorkspaceSwitch({ current }) {
+function ProfileMenu({ ws }) {
   const st = useApp();
+  const initials = (ws === 'host' ? st.host.name : st.profile.name).split(' ').map((p) => p[0]).slice(0, 2).join('');
   return (
     <Popover trigger={({ toggle, open }) => (
-      <button className="ws-switch" onClick={toggle} aria-expanded={open} aria-haspopup="menu">
-        <span className="ws-avatar">{current === 'host' ? 'TA' : current === 'gate' ? 'AK' : 'SR'}</span>
-        <span className="ws-meta"><span className="label">Workspace</span><strong>{WORKSPACES[current].label}</strong></span>
-        <Icon name="chevronDown" size={14} />
+      <button className="avatar-btn" onClick={toggle} aria-expanded={open} aria-haspopup="menu" aria-label="Account menu">
+        <span className="avatar">{initials}</span>
       </button>
     )}>
-      <p className="label pop-title">Switch workspace</p>
-      {Object.entries(WORKSPACES).map(([key, ws]) => (
-        <button key={key} className={cx('pop-item', key === current && 'on')} data-close onClick={() => navigate(ws.home)}>
-          <span className="pop-icon"><Icon name={ws.icon} /></span>
-          <span className="grow"><strong>{ws.label}</strong><span className="muted small">{key === 'renter' ? st.profile.name : key === 'host' ? st.host.name : key === 'gate' ? st.gate.guard : ws.blurb}</span></span>
-          {key === current && <Icon name="check" size={16} />}
-        </button>
-      ))}
-      <div className="rule" style={{ margin: '6px 0' }} />
-      <button className="pop-item" data-close onClick={() => { actions.reset(); toast('Demo data restored', { icon: 'refresh' }); }}>
-        <span className="pop-icon"><Icon name="refresh" /></span><span className="grow"><strong>Reset demo data</strong><span className="muted small">Restore the sample bookings</span></span>
-      </button>
-      <button className="pop-item" data-close onClick={() => navigate('/')}>
-        <span className="pop-icon"><Icon name="door" /></span><span className="grow"><strong>Back to the docks</strong><span className="muted small">Return to the start screen</span></span>
-      </button>
+      <div className="menu-who">
+        <span className="avatar lg">{initials}</span>
+        <div><strong>{ws === 'host' ? st.host.name : st.profile.name}</strong><span className="muted small">{ws === 'host' ? 'Hosting' : st.profile.company}</span></div>
+      </div>
+      <div className="rule" />
+      <button className="pop-item" data-close onClick={() => navigate('/me')}><Icon name="user" /><span className="grow">Profile and vehicles</span></button>
+      <button className="pop-item" data-close onClick={() => navigate('/trips')}><Icon name="ticket" /><span className="grow">My bookings</span></button>
+      {ws === 'host'
+        ? <button className="pop-item" data-close onClick={() => navigate('/')}><Icon name="search" /><span className="grow">Switch to renting</span></button>
+        : <button className="pop-item" data-close onClick={() => navigate('/host')}><Icon name="warehouse" /><span className="grow">Switch to hosting</span></button>}
+      <div className="rule" />
+      <button className="pop-item" data-close onClick={() => { actions.reset(); toast('Demo data restored', { icon: 'refresh' }); }}><Icon name="refresh" /><span className="grow">Reset demo data</span></button>
     </Popover>
   );
 }
@@ -140,42 +120,43 @@ function WorkspaceSwitch({ current }) {
 function TopBar({ ws, path, onCommand }) {
   const def = WORKSPACES[ws];
   return (
-    <header className={cx('topbar', `topbar-${ws}`)}>
-      <a href="#/" className="topbar-logo" aria-label="Spotto home"><Logo /></a>
-      <nav className="topnav" aria-label={`${def.label} sections`}>
-        {def.tabs.map(([href, label, icon]) => {
+    <header className="topbar">
+      <a href={'#' + def.home} className="topbar-logo" aria-label="Spotto home"><Logo /></a>
+      {ws === 'host' && <span className="ws-pill">Hosting</span>}
+      <nav className="topnav" aria-label="Main">
+        {def.tabs.map(([href, label]) => {
           const active = isTabActive(href, path);
           return (
             <a key={href} href={'#' + href} className={cx('topnav-link', active && 'on')} aria-current={active ? 'page' : undefined}>
-              <Icon name={icon} size={16} />{label}
+              {label}
               {active && <motion.span layoutId="topnav-bar" className="topnav-bar" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
             </a>
           );
         })}
       </nav>
       <div className="topbar-right">
-        <button className="cmdk-trigger" onClick={onCommand} aria-label="Search or jump to">
-          <Icon name="search" size={16} /><span>Search or jump to…</span><span className="kbd">Ctrl</span><span className="kbd">K</span>
+        <button className="cmdk-trigger" onClick={onCommand} aria-label="Search">
+          <Icon name="search" size={16} /><span>Search</span><span className="kbd">Ctrl K</span>
         </button>
         <button className="btn icon ghost cmdk-mobile" onClick={onCommand} aria-label="Search"><Icon name="search" /></button>
+        {ws === 'renter'
+          ? <button className="btn ghost sm host-link" onClick={() => navigate('/host')}>List your space</button>
+          : <button className="btn ghost sm host-link" onClick={() => navigate('/')}>Switch to renting</button>}
         <Notifications to={ws === 'host' ? 'host' : 'renter'} />
-        <WorkspaceSwitch current={ws} />
+        <ProfileMenu ws={ws} />
       </div>
     </header>
   );
 }
 
 function TabBar({ ws, path }) {
-  const def = WORKSPACES[ws];
-  if (!def.tabs.length) return null;
   return (
-    <nav className="tabbar" aria-label={`${def.label} sections`}>
-      {def.tabs.map(([href, label, icon]) => {
+    <nav className="tabbar" aria-label="Main">
+      {WORKSPACES[ws].mobile.map(([href, label, icon]) => {
         const active = isTabActive(href, path);
         return (
           <a key={href} href={'#' + href} className={cx('tabbar-link', active && 'on')} aria-current={active ? 'page' : undefined}>
-            {active && <motion.span layoutId="tabbar-pill" className="tabbar-pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-            <Icon name={icon} size={20} /><span>{label}</span>
+            <Icon name={icon} size={21} /><span>{label}</span>
           </a>
         );
       })}
@@ -192,38 +173,31 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); }
-      else if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); setPalette(true); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [route.path]);
-
+  // Release holds whose renter never arrived.
   useEffect(() => {
-    document.body.classList.toggle('dark-surface', ws === 'gate' || ws === 'tour');
-    const titles = { renter: 'Find space', host: 'Host workspace', gate: 'Gate console', tour: 'Walkthrough' };
-    document.title = ws ? `${titles[ws]} · Spotto` : 'Spotto — Idle space, moving again';
-  }, [ws]);
+    actions.expireHolds();
+    const id = setInterval(actions.expireHolds, 20000);
+    return () => clearInterval(id);
+  }, []);
 
-  const chrome = ws === 'renter' || ws === 'host';
-  const page = (
-    <Suspense fallback={<div className="page-loading" />}>
-      <Component params={params} query={route.query} />
-    </Suspense>
-  );
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [route.path]);
+  useEffect(() => { document.title = ws === 'host' ? 'Hosting · Spotto' : 'Spotto · Find space in Dhaka'; }, [ws]);
 
   return (
     <>
-      {chrome && <TopBar ws={ws} path={route.path} onCommand={() => setPalette(true)} />}
+      <TopBar ws={ws} path={route.path} onCommand={() => setPalette(true)} />
       <AnimatePresence mode="wait" initial={false}>
-        <motion.main key={route.path} id="main" className={cx('main', chrome && 'with-chrome', ws && `ws-${ws}`)}
-          initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
-          {page}
+        <motion.main key={route.path} id="main" className={cx('main', `ws-${ws}`)}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+          <Component params={params} query={route.query} />
         </motion.main>
       </AnimatePresence>
-      {chrome && <TabBar ws={ws} path={route.path} />}
+      <TabBar ws={ws} path={route.path} />
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <Toaster />
     </>

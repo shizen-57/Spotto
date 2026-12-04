@@ -2,12 +2,14 @@ import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { DETAIL_FIELDS } from '../lib/data.js';
 import { cx, taka } from '../lib/format.js';
+import '../pages/booking.css';
 import { navigate, setQuery } from '../lib/router.js';
 import { capacityLabel, priceParts } from '../lib/space.js';
-import { actions, dayAvailability, isActive, occupancy, spaceById, useApp } from '../lib/store.js';
-import { addDays, dayKey, dayName, rangeLabel, shortDate } from '../lib/time.js';
+import { actions, dayAvailability, isLive, occupancy, spaceById, useApp } from '../lib/store.js';
+import { amountText, renterName, whenText } from '../lib/booking.js';
+import { addDays, dayKey, shortDate } from '../lib/time.js';
 import { Empty, Plate, Status } from '../ui/bits.jsx';
-import { Blueprint } from '../ui/Blueprint.jsx';
+import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { toast } from '../ui/overlay.jsx';
 import NotFound from '../pages/NotFound.jsx';
@@ -21,7 +23,7 @@ function AvailabilityTab({ sp }) {
   const [offset, setOffset] = useState(0);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(dayKey(), offset + i)), [offset]);
   const saved = useMemo(() => Object.fromEntries(days.map((d) => [d, dayAvailability(st, sp, d)])), [st, sp, days]);
-  const booked = useMemo(() => Object.fromEntries(days.map((d) => [d, occupancy(st, sp.id, d)])), [st, sp, days]);
+  const booked = useMemo(() => Object.fromEntries(days.map((d) => [d, occupancy(st, sp, d)])), [st, sp, days]);
   const [draft, setDraft] = useState(saved);
   useEffect(() => setDraft(saved), [offset]); // eslint-disable-line react-hooks/exhaustive-deps
   const changes = days.reduce((n, d) => n + [...(draft[d] ?? '')].filter((c, i) => c !== saved[d][i]).length, 0);
@@ -30,7 +32,7 @@ function AvailabilityTab({ sp }) {
   return (
     <section className="panel edit-panel">
       <div className="section-head">
-        <div><span className="label">{capacityLabel(sp)} bookable · 30-minute blocks</span><h2 className="h2">Paint when renters can book</h2></div>
+        <div><span className="label">{capacityLabel(sp)} bookable · 30-minute blocks</span><h2 className="h2">Opening hours</h2><p className="small muted">Drag to mark when renters can arrive. Hatched cells already have someone booked.</p></div>
         <div className="row">
           <button className="btn icon sm ghost" onClick={() => setOffset((o) => Math.max(0, o - 7))} disabled={offset === 0} aria-label="Previous week"><Icon name="arrowLeft" /></button>
           <span className="mono small">{shortDate(days[0])} – {shortDate(days[6])}</span>
@@ -87,14 +89,18 @@ function DetailsTab({ sp }) {
 function BookingsTab({ sp }) {
   const st = useApp();
   const list = st.bookings.filter((b) => b.spaceId === sp.id).sort((a, b) => (b.date ?? b.start).localeCompare(a.date ?? a.start));
-  if (!list.length) return <Empty icon="calendar" title="No bookings yet" body="Publish availability and new reservations land here." />;
+  if (!list.length) return <Empty icon="calendar" title="No bookings yet" body="New bookings for this listing appear here." />;
   return (
-    <div className="list">
+    <div className="stack">
       {list.map((b) => (
-        <div key={b.ref} className="list-row res-row">
-          <span className="mono small" style={{ fontWeight: 700 }}>{b.ref}</span>
-          <div><strong>{b.renter === 'you' ? 'Rahman Apparel Sourcing' : b.renter}</strong><p className="small muted">{b.kind === 'hourly' ? `${dayName(b.date)} · ${rangeLabel(b.from, b.to)}${b.bay ? ` · ${b.bay}` : ''}` : `From ${shortDate(b.start)} · ${b.months} mo`}</p></div>
-          <div className="row"><Plate plate={b.plate} size="sm" /><Status status={b.status} /><span className="mono small">{taka(b.subtotal)}</span></div>
+        <div key={b.ref} className="strip">
+          <div className="grow strip-main">
+            <div className="row" style={{ gap: 8 }}><Status status={b.status} /><span className="tiny muted mono">{b.ref}</span></div>
+            <strong className="h3">{renterName(b, st)}</strong>
+            <span className="small muted">{whenText(b)}</span>
+          </div>
+          {b.plate && <Plate plate={b.plate} size="sm" />}
+          <span className="strip-amount">{amountText(b)}</span>
         </div>
       ))}
     </div>
@@ -107,13 +113,13 @@ export default function HostListing({ params, query }) {
   if (!sp || sp.host !== 'you') return <NotFound />;
   const tabs = [...(sp.hourly ? [['availability', 'Availability']] : []), ['details', 'Details & pricing'], ['bookings', 'Bookings']];
   const tab = tabs.some(([id]) => id === query.tab) ? query.tab : tabs[0][0];
-  const count = st.bookings.filter((b) => b.spaceId === sp.id && isActive(b)).length;
+  const count = st.bookings.filter((b) => b.spaceId === sp.id && isLive(b)).length;
 
   return (
     <div className="page">
       <nav className="crumbs" aria-label="Breadcrumb"><a href="#/host/listings">Listings</a><Icon name="chevron" size={12} /><span aria-current="page">{sp.name}</span></nav>
       <header className="listing-head">
-        <div className="listing-head-art"><Blueprint type={sp.type} seed={sp.id} label={sp.name} /></div>
+        <div className="listing-head-art"><SpacePhoto space={sp} /></div>
         <div className="grow">
           <span className="label">{sp.type} · {sp.area}</span>
           <h1 className="h1">{sp.name}</h1>

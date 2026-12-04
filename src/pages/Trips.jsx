@@ -1,66 +1,77 @@
 import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
-import { FACILITIES } from '../lib/data.js';
+import { HOLD_MINUTES } from '../lib/data.js';
+import { amountText, bucket, whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
-import { spaceById, useApp, useNow } from '../lib/store.js';
-import { dayKey, nowMinutes, rangeLabel } from '../lib/time.js';
-import { Empty, Plate, Status } from '../ui/bits.jsx';
-import { Blueprint } from '../ui/Blueprint.jsx';
-import { bookingWindow } from '../ui/GatePass.jsx';
+import { holdEndsAt, liveBill, spaceById, useApp, useNow } from '../lib/store.js';
+import { durationLabel } from '../lib/time.js';
+import { Empty, Status } from '../ui/bits.jsx';
+import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import './booking.css';
 
-const TABS = [['upcoming', 'Upcoming'], ['past', 'Past'], ['cancelled', 'Cancelled']];
+const TABS = [['upcoming', 'Current & upcoming'], ['past', 'Past'], ['closed', 'Cancelled']];
 
-export function isLiveNow(b, now = new Date()) {
-  if (b.kind !== 'hourly' || b.date !== dayKey(now) || b.status === 'cancelled' || b.status === 'completed') return false;
-  const m = nowMinutes(now);
-  return m >= b.from - 15 && m < b.to;
+/** Elapsed time and running bill, refreshed every second. */
+export function LiveMeter({ b, space, compact }) {
+  const now = useNow(1000);
+  const bill = liveBill(b, space, now);
+  const secs = Math.floor((now - b.checkInAt) / 1000);
+  const hms = [Math.floor(secs / 3600), Math.floor(secs / 60) % 60, secs % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  return (
+    <div className={cx('meter', compact && 'compact')}>
+      <div><span className="label">Time used</span><strong className="mono">{hms}</strong></div>
+      <div><span className="label">So far</span><strong className="mono">{taka(bill.total)}</strong></div>
+      {!compact && <div><span className="label">Due at checkout</span><strong className="mono">{taka(bill.due)}</strong><span className="tiny muted">after ৳{b.advance} advance</span></div>}
+    </div>
+  );
 }
 
-function bucket(b) {
-  if (b.status === 'cancelled') return 'cancelled';
-  if (b.status === 'completed') return 'past';
-  const end = b.kind === 'hourly' ? b.date : b.start;
-  if (b.kind === 'hourly' && end < dayKey()) return 'past';
-  return 'upcoming';
+/** Compact card for a booking that needs the renter’s attention. */
+export function BookingStrip({ b, space }) {
+  const now = useNow(15000);
+  let hint = null;
+  if (b.status === 'held') {
+    const mins = Math.round((holdEndsAt(b) - now) / 60000);
+    hint = mins > HOLD_MINUTES ? `Check in when you arrive. Released if you’re not there by the hold time.` : `Check in within ${durationLabel(Math.max(0, mins))} or the spot is released.`;
+  }
+  if (b.status === 'quoted') hint = 'The host sent a price. Pay to confirm.';
+  return (
+    <a href={`#/trips/${b.ref}`} className={cx('strip', `strip-${b.status}`)}>
+      <div className="strip-art"><SpacePhoto space={space} /></div>
+      <div className="grow strip-main">
+        <div className="row" style={{ gap: 8 }}><Status status={b.status} /><span className="tiny muted mono">{b.ref}</span></div>
+        <strong className="h3">{space.name}</strong>
+        <span className="small muted">{whenText(b)}</span>
+        {hint && <span className="small strip-hint">{hint}</span>}
+      </div>
+      {b.status === 'active' ? <LiveMeter b={b} space={space} compact /> : <span className="strip-cta">{b.status === 'quoted' ? 'Review quote' : 'Open'}<Icon name="chevron" size={16} /></span>}
+    </a>
+  );
 }
 
 export default function Trips() {
   const st = useApp();
-  useNow(30000);
   const [tab, setTab] = useState('upcoming');
   const mine = st.bookings.filter((b) => b.renter === 'you');
   const groups = useMemo(() => {
-    const g = { upcoming: [], past: [], cancelled: [] };
+    const g = { upcoming: [], past: [], closed: [] };
     for (const b of mine) g[bucket(b)].push(b);
-    g.upcoming.sort((a, b) => (a.date ?? a.start).localeCompare(b.date ?? b.start) || (a.from ?? 0) - (b.from ?? 0));
-    g.past.sort((a, b) => (b.date ?? b.start).localeCompare(a.date ?? a.start));
+    const key = (b) => b.date ?? b.start;
+    const order = { active: 0, quoted: 1, held: 2, requested: 3, confirmed: 4 };
+    g.upcoming.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || key(a).localeCompare(key(b)));
+    g.past.sort((a, b) => key(b).localeCompare(key(a)));
+    g.closed.sort((a, b) => (b.cancelledAt ?? b.expiredAt ?? b.createdAt) - (a.cancelledAt ?? a.expiredAt ?? a.createdAt));
     return g;
   }, [mine]);
-  const live = mine.find((b) => isLiveNow(b) || b.status === 'arriving' || b.status === 'on-site');
-  const liveSpace = live && spaceById(st, live.spaceId);
 
   return (
     <div className="page">
       <header className="page-head">
-        <div><span className="label">{st.profile.company}</span><h1 className="h1">Bookings</h1></div>
+        <div><h1 className="h1">Bookings</h1><p className="muted">{st.profile.company}</p></div>
         <button className="btn ghost" onClick={() => navigate('/explore')}><Icon name="plus" />New booking</button>
       </header>
-
-      {live && (
-        <motion.a href={`#/trips/${live.ref}`} className="live-banner" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-          <div className="live-banner-pulse"><span className="dot live" /></div>
-          <div className="grow">
-            <p className="label" style={{ color: 'var(--signal)' }}>{live.status === 'on-site' ? 'On site now' : live.status === 'arriving' ? 'Gate notified' : 'Your window is open'}</p>
-            <h2 className="h2">{liveSpace.name}{live.bay ? ` · ${live.bay}` : ''}</h2>
-            <p className="small" style={{ opacity: 0.7 }}>{rangeLabel(live.from, live.to)} · {live.status === 'confirmed' ? `Request check-in when you reach ${FACILITIES[liveSpace.gate]?.gate ?? 'the gate'}` : live.status === 'arriving' ? 'Waiting for the guard to scan your plate' : 'Checked in. Proceed to your bay.'}</p>
-          </div>
-          <Plate plate={live.plate} size="md" />
-          <span className="btn signal">Show pass<Icon name="arrow" /></span>
-        </motion.a>
-      )}
 
       <div className="tabs-row" role="tablist">
         {TABS.map(([id, label]) => (
@@ -73,28 +84,24 @@ export default function Trips() {
 
       {groups[tab].length === 0 ? (
         <div style={{ marginTop: 20 }}>
-          <Empty icon="ticket" title={tab === 'upcoming' ? 'No upcoming bookings' : `No ${tab} bookings`} body="Bookings you make in Explore appear here with their gate pass."
+          <Empty icon="ticket" title="Nothing here yet" body="Bookings you make appear here with their pass and receipt."
             action={tab === 'upcoming' && <button className="btn signal" onClick={() => navigate('/explore')}>Find space</button>} />
         </div>
       ) : (
-        <div className="list">
-          {groups[tab].map((b, i) => {
+        <div className="stack" style={{ marginTop: 16 }}>
+          {groups[tab].map((b) => {
             const sp = spaceById(st, b.spaceId);
-            const w = bookingWindow(b);
+            if (tab === 'upcoming' && ['active', 'held', 'quoted'].includes(b.status)) return <BookingStrip key={b.ref} b={b} space={sp} />;
             return (
-              <motion.div key={b.ref} className={cx('list-row trip-row', tab === 'cancelled' && 'is-cancelled')} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-                <a href={`#/trips/${b.ref}`} className="row-link" aria-label={`${b.ref}, ${sp.name}`} />
-                <div className="list-thumb"><Blueprint type={sp.type} seed={sp.id} label={sp.name} /></div>
-                <div className="trip-main">
-                  <div className="row wrap" style={{ gap: 8 }}><span className="mono small" style={{ fontWeight: 700 }}>{b.ref}</span><Status status={b.status} />{isLiveNow(b) && <span className="tag signal">Now</span>}</div>
-                  <h3 className="h3">{sp.name}</h3>
-                  <p className="small muted">{w.when} · <span className="mono">{w.time}</span>{b.bay ? ` · ${b.bay}` : ''}</p>
+              <a key={b.ref} href={`#/trips/${b.ref}`} className={cx('strip', tab === 'closed' && 'strip-closed')}>
+                <div className="strip-art"><SpacePhoto space={sp} /></div>
+                <div className="grow strip-main">
+                  <div className="row" style={{ gap: 8 }}><Status status={b.status} /><span className="tiny muted mono">{b.ref}</span></div>
+                  <strong className="h3">{sp.name}</strong>
+                  <span className="small muted">{whenText(b)}</span>
                 </div>
-                <div className="trip-side">
-                  <Plate plate={b.plate} size="sm" />
-                  <strong className="mono">{taka(b.total)}</strong>
-                </div>
-              </motion.div>
+                <strong className="strip-amount">{amountText(b)}</strong>
+              </a>
             );
           })}
         </div>
