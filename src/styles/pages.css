@@ -1,0 +1,117 @@
+/* ---------- blueprint drawings ---------- */
+.blueprint { --bp-ink: var(--ink); --bp-bg: var(--paper-2); --bp-fill: var(--card); }
+.bp-lines { fill: none; stroke: var(--bp-ink); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.bp-wall { stroke-width: 2.4; }
+.bp-thin { stroke-width: 0.8; opacity: 0.6; }
+.bp-flow { stroke-width: 1.6; }
+.bp-hi-line { stroke-width: 1.6; }
+.bp-conveyor { stroke: var(--bp-ink); opacity: 0.85; }
+.bp-belt { animation: belt 1.4s linear infinite; }
+@keyframes belt { to { stroke-dashoffset: -28; } }
+.bp-lines text { stroke: none; fill: var(--bp-ink); }
+.bp-note { font: 500 8.5px var(--f-mono); letter-spacing: 0.12em; }
+.bp-on-hatch { paint-order: stroke; stroke: var(--bp-bg) !important; stroke-width: 4px; }
+.bp-dim { stroke-width: 0.9; }
+.bp-dim-bg { fill: var(--bp-bg); stroke: none; }
+.bp-dim text { font: 600 8.5px var(--f-mono); letter-spacing: 0.1em; }
+.bp-temp { font: 800 20px var(--f-display); font-stretch: 70%; }
+.bp-sign { font: 800 17px var(--f-display); font-stretch: 70%; letter-spacing: 0.08em; }
+.bp-north circle { fill: var(--bp-bg); }
+.bp-north text { font: 700 8px var(--f-mono); }
+
+/* ---------- gate pass ---------- */
+.pass-wrap { perspective: 1100px; }
+.pass {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 30px 60px -24px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(0 0 0 / 0.6);
+  transform-style: preserve-3d;
+}
+.pass::before {
+  /* holographic foil that shifts with the tilt */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 20%, rgb(255 210 26 / 0.18) 35%, rgb(92 240 143 / 0.14) 45%, rgb(120 180 255 / 0.14) 55%, transparent 70%);
+  background-size: 250% 250%;
+  background-position: var(--gx, 50%) var(--gy, 50%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.pass-main { padding: 22px 22px 20px; display: grid; gap: 16px; min-width: 0; }
+.pass-top { display: flex; justify-content: space-between; align-items: center; }
+.pass-top .logo { color: var(--paper); --logo-cut: var(--ink); }
+.pass-top .logo-word { font-size: 19px; }
+.pass-title { font-family: var(--f-display); font-stretch: 62%; font-weight: 800; font-size: 40px; line-height: 0.9; text-transform: uppercase; }
+.pass-title small { display: block; font: 500 11px var(--f-mono); letter-spacing: 0.14em; color: var(--signal); margin-bottom: 8px; }
+.pass-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.pass-grid .label { color: rgb(237 234 225 / 0.5); font-size: 9.5px; }
+.pass-grid strong { display: block; font-size: 15px; margin-top: 2px; }
+.pass-stub { position: relative; display: grid; align-content: space-between; justify-items: center; gap: 12px; padding: 22px 20px; background: var(--signal); color: var(--ink); border-left: 2px dashed var(--ink); }
+.pass-stub::before, .pass-stub::after { content: ''; position: absolute; left: -11px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); }
+.pass-stub::before { top: -10px; }
+.pass-stub::after { bottom: -10px; }
+.pass-stub .qr { color: var(--ink); border-radius: 4px; }
+.pass-ref { font: 700 16px var(--f-mono); letter-spacing: 0.08em; }
+.pass-stamp {
+  position: absolute;
+  right: 160px;
+  bottom: 58px;
+  padding: 4px 10px;
+  border: 2.5px solid currentColor;
+  border-radius: 4px;
+  font: 800 15px var(--f-display);
+  font-stretch: 70%;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  opacity: 0.9;
+}
+.pass-stamp.go { color: #5cf08f; }
+.pass-stamp.stop { color: #ff6b5e; }
+.pass-stamp.done { color: rgb(237 234 225 / 0.6); }
+.pass-stamp.amber { color: var(--signal); }
+.pass-plate { margin-top: 4px; }
+.pass-barcode { height: 22px; background: repeating-linear-gradient(90deg, var(--paper) 0 2px, transparent 2px 4px, var(--paper) 4px 5px, transparent 5px 8px, var(--paper) 8px 11px, transparent 11px 12px); opacity: 0.25; }
+
+@media (max-width: 560px) {
+  .pass { grid-template-columns: 1fr; }
+  .pass-stub { border-left: 0; border-top: 2px dashed var(--ink); grid-template-columns: auto 1fr; justify-items: start; align-items: center; }
+  .pass-stub::before, .pass-stub::after { top: -11px; left: auto; bottom: auto; }
+  .pass-stub::before { left: -10px; }
+  .pass-stub::after { right: -10px; }
+  .pass-stamp { right: 18px; bottom: auto; top: 70px; }
+  .pass-title { font-size: 32px; }
+}
+
+/* ---------- generic list rows ---------- */
+.list { display: grid; border-top: 1.5px solid var(--ink); }
+.list-row { position: relative; display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 16px 4px; border-bottom: 1px solid var(--line); transition: background 0.15s; }
+.list-row:hover { background: rgb(21 20 15 / 0.03); }
+.list-row .row-link { position: absolute; inset: 0; }
+.list-thumb { position: relative; height: 64px; border: 1px solid var(--line-2); border-radius: var(--r-1); overflow: hidden; --bp-bg: var(--paper-2); --bp-fill: var(--card); }
+.list-thumb .blueprint { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1.5px solid var(--ink); border-radius: var(--r-2); background: var(--card); overflow: hidden; }
+.stat-tile { padding: 16px 18px 18px; border-right: 1px solid var(--line); display: grid; gap: 6px; }
+.stat-tile:last-child { border-right: 0; }
+.stat-tile .display { font-size: 44px; }
+.stat-tile .delta { font: 600 11.5px var(--f-mono); }
+.delta.up { color: var(--go); }
+.delta.down { color: var(--stop); }
+
+.section { margin-top: 44px; }
+.section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.tabs-row { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; overflow-x: auto; }
+.tab-btn { position: relative; padding: 10px 12px; font-weight: 600; font-size: 14px; color: var(--ink-3); white-space: nowrap; }
+.tab-btn.on { color: var(--ink); }
+.tab-btn .count { font: 500 11px var(--f-mono); margin-left: 4px; opacity: 0.6; }
+.tab-bar { position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2.5px; background: var(--ink); }
+
+.notfound { min-height: 70vh; display: grid; place-items: center; text-align: center; padding: 40px 20px; }
+.notfound .display { font-size: clamp(120px, 22vw, 260px); -webkit-text-stroke: 2px var(--ink); color: transparent; }

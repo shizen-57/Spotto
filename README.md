@@ -15,13 +15,15 @@ npm run dev
 
 ## Explore the prototype
 
-- **Continue as renter** opens Spotto’s original home screen. Search and filter listings, switch between list and illustrative map views, save spaces, and try the booking, payment, and profile screens.
-- **Continue as owner** opens the owner workspace. Create a timed rental, appointment, or flexible lease, link a sample facility gate, publish availability, and review listings and gate activity in **Management**.
-- **Management → Camera vacancy alerts** lets an owner link a sample CCTV camera for a loading bay, garage, or fulfilment hub. **Simulate vacancy** adds an in-app notification. Review it and publish selected times, or dismiss it. This flow uses fixture data and browser-local state.
-- **Explore the demo → Start enterprise walkthrough** follows one truck from dock availability through booking, plate review, and check-out. Try the unreadable plate to exercise manual verification, or restart the walkthrough from the completed visit.
-- To try a shared booking across workspaces, publish time for a **Scheduled appointment → Loading Bay** as owner. In **Profile → Switch demo profile**, continue as renter and find the published bay, or open **Explore the demo → Book an approved slot**. Book a window using a fictional plate, request check-in from the gate pass, then open the relevant gate display to verify entry and departure.
+The start screen has four dock doors, one per workspace. All four share one browser-local demo, and open tabs stay in sync, so a booking made in one tab reaches the gate in another.
 
-Both workspaces are part of the same React app and share browser-local demo state. The gate sticker, plate read, times, and payments are simulated. The original screen layouts, styles, and controls are mounted by React from the existing view templates. Illustrative maps and selectable sample areas keep the prototype self-contained.
+- **Find space (renter).** Search and filter 14 sample spaces on an illustrated map of Uttara, Tongi and Gazipur. Hover a card to highlight its pin, or drag and scroll the map. Hourly spaces use a drag-to-select time ruler that respects booked and closed slots. Checkout covers vehicle choice (with a Bangla plate builder), payment method and house rules. The result is a gate pass with a scannable QR code, a calendar (.ics) download and a printable receipt. **Bookings** lets you request check-in, extend a window or cancel.
+- **Host space (owner).** The overview shows a live dock board for today, sample revenue and the SDG 9.4 pilot measures. **Listings** lets you pause, reprice and paint weekly availability in 30-minute blocks. **List a space** is a five-step wizard: type, basics, map pin, pricing, review. **Cameras** links a sample CCTV feed to a bookable space. **Simulate vacancy** drives the truck out of frame and raises an alert. You choose which half-hours to publish.
+- **Run the gate (guard).** Pick an arrival from today’s queue and press <kbd>Space</kbd> to read the plate. Press <kbd>Enter</kbd> to lift the barrier. Try **Headlight glare** to force a manual plate entry, a walk-up truck with no booking, or an early arrival. Each check-in and check-out notifies the renter and host and appears in the event log. The console also times each verification.
+- **Watch it work (walkthrough).** Seven steps follow one supplier truck through bay publication, slot choice, the pass, the plate read, check-in, unloading and departure, on an animated plan of the facility. Use the arrow keys or **Autoplay**.
+- Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to search spaces, bookings (including Bangla plate digits) and pages. **Workspace → Reset demo data** restores the samples.
+
+To see the full loop, open **Bookings → SP-7K2Q** in one tab and the **Gate** in another. Request check-in from the pass, then scan and admit the truck at the gate. The renter’s pass changes to *On site*.
 
 ## Track 2.5 and SDG Target 9.4
 
@@ -58,6 +60,6 @@ A proposed production stack is the existing web UI with a lightweight server API
 
 The **5 December** submission requires the public-access deck, pitch video, GitHub repository, and deployed prototype. Check repository visibility, asset rights, and the required open-source license before submission. The organizer decides whether prior development history is eligible.
 
-- OpenAI tools assisted coding and created the category artwork. The relevant screens label their AI-generated category icons. The frontend uses React, Vite, and html-react-parser.
+- AI coding assistants helped write the code. Earlier rounds used OpenAI tools, including for the category artwork, which the current interface no longer uses. The current interface was rebuilt with Claude. Listing drawings, the map, the truck and CCTV scenes are generated in code. The two warehouse photos are sample images and are labelled *Illustrative image*. The frontend uses React, Vite, Motion, qrcode-generator and Fontsource fonts (Archivo, JetBrains Mono and Noto Sans Bengali).
 - Sample people, plates, facilities, demand, prices, and bookings illustrate the UI. They are not measured market or SDG results.
-- The current demo is a static React and Vite frontend. In keeping with the Phase 1 integration boundary, the active prototype uses illustrative maps and sample locations. Earlier commits include OpenStreetMap tiles and browser geolocation experiments. The organizer decides whether that history is eligible.
+- The current demo is a static React and Vite frontend with no backend. State lives in `localStorage` and syncs between tabs through `BroadcastChannel`. In keeping with the Phase 1 integration boundary, the active prototype uses an illustrative, hand-drawn map and sample locations. Plate reading and vacancy detection are animations, not models. Earlier commits include OpenStreetMap tiles and browser geolocation experiments. The organizer decides whether that history is eligible.

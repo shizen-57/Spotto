@@ -1,0 +1,114 @@
+.citymap {
+  --m-paper: #e9e5da;
+  --m-ink: #15140f;
+  --m-water: #c4d0cc;
+  --m-zone: #e2ddcf;
+  position: relative;
+  overflow: hidden;
+  background: var(--m-paper);
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+}
+.citymap-interactive { cursor: grab; }
+.citymap-interactive.dragging { cursor: grabbing; }
+.citymap-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.m-paper { fill: var(--m-paper); }
+.m-gridline { fill: none; stroke: var(--m-ink); stroke-width: 0.5; opacity: 0.07; }
+.m-zone { fill: var(--m-zone); stroke: var(--m-ink); stroke-width: 0.8; stroke-opacity: 0.25; }
+.m-zone-airport { fill: #ddd8c9; }
+.m-zone-tongi { fill: #dcd6c6; }
+.m-zone-khilkhet { fill: #e5e0d3; stroke: none; }
+.m-hatch-line { stroke: var(--m-ink); stroke-width: 0.6; opacity: 0.16; }
+.m-street { fill: none; stroke: var(--m-ink); stroke-width: 0.45; opacity: 0.16; }
+.m-dots { fill: var(--m-ink); opacity: 0.18; }
+.m-shed { fill: #d1cab7; stroke: var(--m-ink); stroke-width: 0.6; stroke-opacity: 0.4; }
+.m-shed-roof { fill: none; stroke: var(--m-ink); stroke-width: 0.7; opacity: 0.45; }
+
+.m-river path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.m-water-edge { stroke: var(--m-ink); opacity: 0.35; }
+.m-water { stroke: var(--m-water); }
+.m-water-line { stroke: var(--m-ink); opacity: 0.18; }
+.m-lake { fill: var(--m-water); stroke: var(--m-ink); stroke-width: 1; stroke-opacity: 0.35; }
+
+.m-apron { fill: #d3cdbd; stroke: var(--m-ink); stroke-opacity: 0.2; }
+.m-runway { fill: #2a2923; }
+.m-runway-mark { stroke: #e9e5da; stroke-width: 1.4; stroke-dasharray: 14 10; }
+.m-runway-thr { stroke: #e9e5da; stroke-width: 1.6; }
+
+.m-road path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.m-road-case { stroke: var(--m-ink); stroke-width: 7; opacity: 0.55; }
+.m-road-fill { stroke: #f3f0e8; stroke-width: 4.6; }
+.m-road-major .m-road-case { stroke-width: 13; opacity: 0.85; }
+.m-road-major .m-road-fill { stroke: var(--signal); stroke-width: 9; }
+.m-rail { fill: none; stroke: var(--m-ink); stroke-width: 2; opacity: 0.6; }
+.m-rail-ties { fill: none; stroke: var(--m-ink); stroke-width: 7; stroke-dasharray: 1.2 9; opacity: 0.5; }
+
+.m-sector { font: 800 46px var(--f-display); font-stretch: 62%; fill: none; stroke: var(--m-ink); stroke-width: 0.8; opacity: 0.2; letter-spacing: -0.02em; }
+.m-label { font-family: var(--f-mono); font-weight: 500; fill: var(--m-ink); letter-spacing: 0.22em; paint-order: stroke; stroke: var(--m-paper); stroke-width: 3px; }
+.m-label-district { font-family: var(--f-display); font-stretch: 62%; font-weight: 800; letter-spacing: 0.06em; opacity: 0.85; stroke-width: 5px; }
+.m-label-water { font-style: italic; fill: #3f5a55; stroke: var(--m-water); letter-spacing: 0.32em; }
+.m-label-airport { opacity: 0.7; stroke: #ddd8c9; }
+.m-label-edge { font-weight: 600; opacity: 0.6; }
+.m-label-place { opacity: 0.6; }
+.m-label-road { opacity: 0.55; font-size: 9px; }
+.m-compass circle { fill: var(--m-paper); stroke: var(--m-ink); stroke-width: 1; }
+.m-compass-n { fill: var(--m-ink); }
+.m-compass text, .m-scale text { font: 600 11px var(--f-mono); fill: var(--m-ink); letter-spacing: 0.1em; }
+.m-scale path { stroke: var(--m-ink); stroke-width: 1.4; fill: none; }
+
+.m-truck rect { fill: var(--m-ink); }
+.m-truck .m-truck-cab { fill: #4a483e; }
+.m-truck-spotto rect:first-child { fill: var(--signal); stroke: var(--m-ink); stroke-width: 1; }
+.m-truck-spotto .m-truck-cab { fill: var(--m-ink); }
+
+.m-live-ring { fill: none; stroke: var(--go-2); stroke-width: 2.5; transform-origin: center; transform-box: fill-box; animation: ring 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.m-live-ring-2 { animation-delay: 1.2s; }
+@keyframes ring { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(4.2); opacity: 0; } }
+
+/* pins: HTML overlay so labels stay crisp at any zoom */
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% -100%;
+  transition: filter 0.2s;
+}
+.pin-label {
+  display: block;
+  padding: 5px 8px 4px;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 3px;
+  font: 600 11.5px/1 var(--f-mono);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.2px var(--ink), 0 4px 10px -4px rgb(0 0 0 / 0.35);
+  transition: transform 0.25s var(--ease-spring), background 0.15s, color 0.15s;
+}
+.pin-stem { width: 1.5px; height: 9px; background: var(--ink); position: relative; }
+.pin-stem::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--card); }
+.pin-hourly .pin-label { box-shadow: 0 0 0 1.2px var(--ink), 3px 3px 0 0 var(--go-2); }
+.pin-mine .pin-label::before { content: '★ '; color: var(--amber); }
+.pin:hover .pin-label, .pin-hover .pin-label { background: var(--signal); transform: translateY(-3px) scale(1.06); }
+.pin-active .pin-label { background: var(--ink); color: var(--signal); transform: translateY(-5px) scale(1.14); box-shadow: 0 0 0 1.2px var(--ink), 0 10px 20px -6px rgb(0 0 0 / 0.5); }
+.pin-active .pin-stem { height: 14px; }
+.citymap-ambient .pin { cursor: pointer; }
+.citymap-mini .pin { pointer-events: none; }
+
+.map-controls { position: absolute; right: 14px; bottom: 14px; display: grid; gap: 6px; z-index: 40; }
+.map-controls .btn { --bg: var(--card); --fg: var(--ink); box-shadow: 0 0 0 1px var(--line-2), 0 4px 10px -4px rgb(0 0 0 / 0.25); }
+.map-controls .btn:hover { --bg: var(--signal); }
+.m-home-halo { fill: rgb(21 20 15 / 0.12); stroke: var(--m-ink); stroke-width: 1; stroke-dasharray: 3 3; animation: spin 12s linear infinite; transform-box: fill-box; transform-origin: center; }
+.m-home-dot { fill: var(--m-ink); stroke: var(--signal); stroke-width: 3; }
+.m-home-label { font: 700 10px var(--f-mono); letter-spacing: 0.2em; fill: var(--m-ink); paint-order: stroke; stroke: var(--m-paper); stroke-width: 3px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.m-picked path { stroke: var(--m-ink); stroke-width: 2; }
+.m-picked-ring { fill: rgb(255 210 26 / 0.35); stroke: var(--m-ink); stroke-width: 2; stroke-dasharray: 5 4; animation: spin 8s linear infinite; transform-box: fill-box; transform-origin: center; }
+.citymap.picking { cursor: crosshair; }
