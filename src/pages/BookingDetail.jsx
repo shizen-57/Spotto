@@ -1,174 +1,222 @@
-import { motion } from 'motion/react';
 import { useState } from 'react';
-import { FACILITIES, HOSTS } from '../lib/data.js';
+import { ADVANCE, HOLD_MINUTES, HOSTS } from '../lib/data.js';
+import { whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
 import { downloadIcs } from '../lib/ics.js';
 import { navigate } from '../lib/router.js';
 import { pinLabel } from '../lib/space.js';
-import { actions, bookingByRef, slotStates, spaceById, useApp, useNow } from '../lib/store.js';
-import { clockTime, dayKey, durationLabel, nowMinutes, rangeLabel, relativeTime, SLOT, stampTime } from '../lib/time.js';
-import { CityMap } from '../map/CityMap.jsx';
-import { Status } from '../ui/bits.jsx';
+import { actions, at, bookingByRef, holdEndsAt, liveBill, spaceById, useApp, useNow } from '../lib/store.js';
+import { durationLabel, hhmm, stampTime } from '../lib/time.js';
+import { SpaceMap } from '../map/SpaceMap.jsx';
+import { Segmented, Status } from '../ui/bits.jsx';
 import { GatePass } from '../ui/GatePass.jsx';
 import { Icon } from '../ui/Icon.jsx';
-import { Confirm, toast } from '../ui/overlay.jsx';
+import { Confirm, Sheet, toast } from '../ui/overlay.jsx';
 import NotFound from './NotFound.jsx';
-import { isLiveNow } from './Trips.jsx';
+import { LiveMeter } from './Trips.jsx';
 import './booking.css';
-
-function extendOptions(st, b, sp) {
-  if (b.kind !== 'hourly') return [];
-  const states = slotStates(st, sp, b.date, b.ref);
-  const end = b.to / SLOT;
-  let free = 0;
-  while (end + free < 48 && states[end + free] === 'open' && free < 4) free += 1;
-  return [1, 2, 4].filter((n) => n <= free).map((n) => n * SLOT);
-}
 
 function openReceipt(b, sp) {
   const w = window.open('', '_blank', 'width=520,height=720');
   if (!w) return toast('Allow pop-ups to view the receipt', { tone: 'stop', icon: 'alert' });
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const row = (k, v) => `<tr><td>${esc(k)}</td><td style="text-align:right">${esc(v)}</td></tr>`;
-  w.document.write(`<!doctype html><title>Receipt ${b.ref}</title><style>body{font:14px/1.5 ui-monospace,monospace;padding:32px;color:#15140f;background:#f6f4ee}h1{font:800 28px system-ui;margin:0 0 4px;letter-spacing:-.02em}table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:8px 0;border-bottom:1px dashed #bbb}tfoot td{font-weight:700;border-top:2px solid #15140f;border-bottom:0}small{color:#6f6b5d}button{margin-top:24px;padding:10px 16px;font:inherit;background:#15140f;color:#ffd21a;border:0;cursor:pointer}@media print{button{display:none}}</style>
-  <h1>Spotto receipt</h1><small>Sample receipt · not a tax invoice</small>
-  <table>${row('Reference', b.ref)}${row('Space', sp.name)}${row('Issued', new Date(b.createdAt).toLocaleString('en-GB'))}${row('Vehicle', b.plate)}${row('Paid with', b.pay)}${row('Subtotal', taka(b.subtotal))}${row('Service fee (2%)', taka(b.fee))}<tfoot>${row('Total', taka(b.total))}</tfoot></table>
-  <button onclick="print()">Print</button>`);
+  const body = b.kind === 'hourly'
+    ? row('Time used', durationLabel(b.usedMinutes ?? 0)) + row(`Billed (${b.billedMinutes ?? 0} min)`, taka(b.subtotal ?? 0)) + row('Service fee (2%)', taka(b.fee ?? 0)) + row('Advance paid', `−${taka(b.advance)}`) + `<tfoot>${row('Paid at checkout', taka(b.duePaid ?? 0))}${row('Total', taka(b.total ?? b.advance))}</tfoot>`
+    : row('Subtotal', taka(b.subtotal)) + row('Service fee (2%)', taka(b.fee)) + `<tfoot>${row('Total', taka(b.total))}</tfoot>`;
+  w.document.write(`<!doctype html><title>Receipt ${esc(b.ref)}</title><style>body{font:14px/1.5 system-ui;padding:32px;color:#15140f;background:#fff}h1{font-size:22px;margin:0 0 2px}table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:8px 0;border-bottom:1px solid #eee}tfoot td{font-weight:700;border-bottom:0}small{color:#6f6b5d}button{margin-top:24px;padding:10px 16px;font:inherit;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}@media print{button{display:none}}</style>
+  <h1>Spotto receipt</h1><small>Sample receipt from a prototype · not a tax invoice</small>
+  <table>${row('Reference', b.ref)}${row('Space', sp.name)}${row('When', whenText(b))}${row('Paid with', b.finalPay ?? b.pay)}${body}</table><button onclick="print()">Print</button>`);
   w.document.close();
+}
+
+function EndSession({ open, onClose, b, space }) {
+  const st = useApp();
+  const now = useNow(1000);
+  const [pay, setPay] = useState(st.profile.pay === 'Invoice' ? 'bKash' : st.profile.pay ?? 'bKash');
+  const bill = liveBill(b, space, now);
+  return (
+    <Sheet open={open} onClose={onClose} title="End session and pay" eyebrow={space.name} width={440}>
+      <dl className="stack" style={{ gap: 0, margin: 0 }}>
+        <div className="kv"><dt>Time used</dt><dd>{durationLabel(bill.minutes)}</dd></div>
+        <div className="kv"><dt>Billed as {bill.billedMinutes} min × {taka(space.rate)}/h</dt><dd>{taka(bill.subtotal)}</dd></div>
+        <div className="kv"><dt>Service fee (2%)</dt><dd>{taka(bill.fee)}</dd></div>
+        <div className="kv"><dt>Advance already paid</dt><dd>−{taka(b.advance)}</dd></div>
+      </dl>
+      <div className="booker-total" style={{ margin: '6px 0 16px' }}><span>Pay now</span><strong>{taka(bill.due)}</strong></div>
+      <div className="fieldset" style={{ marginBottom: 16 }}><span className="label">Pay with</span>
+        <Segmented value={pay} onChange={setPay} label="Payment method" options={['bKash', 'Nagad', 'Card']} />
+      </div>
+      <button className="btn signal lg block" data-autofocus onClick={() => { actions.endSession(b.ref, pay); onClose(); toast(`Paid ${taka(bill.due)} · session ended`, { icon: 'check' }); }}>
+        {bill.due ? `Pay ${taka(bill.due)} and end` : 'End session · nothing more to pay'}
+      </button>
+      <p className="tiny muted center" style={{ marginTop: 10 }}>Billing rounds up to the next 30 minutes.</p>
+    </Sheet>
+  );
 }
 
 export default function BookingDetail({ params }) {
   const st = useApp();
-  useNow(20000);
-  const [confirmCancel, setConfirmCancel] = useState(false);
+  const now = useNow(10000);
+  const [ending, setEnding] = useState(false);
+  const [confirm, setConfirm] = useState(null);
   const b = bookingByRef(st, params.ref);
   if (!b) return <NotFound />;
   const sp = spaceById(st, b.spaceId);
-  const facility = sp.gate ? FACILITIES[sp.gate] : null;
   const host = HOSTS[sp.host];
-  const today = b.kind === 'hourly' && b.date === dayKey();
-  const live = isLiveNow(b);
-  const startsIn = today ? b.from - nowMinutes() : null;
-  const extend = b.status !== 'completed' && b.status !== 'cancelled' ? extendOptions(st, b, sp) : [];
-  const cancellable = b.status === 'confirmed' && !(today && nowMinutes() >= b.from);
-  const events = st.gateEvents.filter((e) => e.ref === b.ref).sort((x, y) => x.at - y.at);
 
-  const steps = [
-    { key: 'booked', label: 'Booked', at: b.createdAt, done: true },
-    ...(facility ? [
-      { key: 'arriving', label: 'Check-in requested', at: b.arrivingAt ?? events.find((e) => e.kind === 'arrival')?.at, done: ['arriving', 'on-site', 'completed'].includes(b.status) },
-      { key: 'on-site', label: 'Plate verified · on site', at: b.checkInAt, done: ['on-site', 'completed'].includes(b.status) },
-      { key: 'completed', label: 'Departed', at: b.checkOutAt, done: b.status === 'completed' },
-    ] : [{ key: 'completed', label: 'Completed', at: b.checkOutAt, done: b.status === 'completed' }]),
-  ];
-  if (b.status === 'cancelled') steps.push({ key: 'cancelled', label: 'Cancelled', at: b.cancelledAt, done: true, stop: true });
-  const current = steps.findLastIndex((s) => s.done);
+  // What the renter can do next.
+  let action = null;
+  if (b.kind === 'hourly' && b.status === 'held') {
+    const opensAt = at(b.date, b.from - 15);
+    const minsLeft = Math.round((holdEndsAt(b) - now) / 60000);
+    const canArrive = now >= opensAt;
+    action = (
+      <div className="action-card hot">
+        <span className="label">{canArrive ? `Released in ${durationLabel(Math.max(0, minsLeft))}` : `Arrive at ${hhmm(b.from)}`}</span>
+        <h3 className="h3">{canArrive ? 'Check in when you reach the spot' : 'Your spot is held'}</h3>
+        <p className="small muted">The hold lasts until {hhmm(b.from + HOLD_MINUTES)}. After that the spot goes to someone else and the {taka(ADVANCE)} advance is kept.</p>
+        <button className="btn signal block" disabled={!canArrive} onClick={() => { actions.checkIn(b.ref); toast('Checked in. The meter is running.', { icon: 'clock' }); }}>
+          <Icon name="pin" />I’ve arrived
+        </button>
+        {!canArrive && <span className="tiny muted center">Check-in opens 15 minutes before your arrival time.</span>}
+      </div>
+    );
+  } else if (b.kind === 'hourly' && b.status === 'active') {
+    action = (
+      <div className="action-card go">
+        <span className="label">Meter running · {taka(sp.rate)}/h</span>
+        <LiveMeter b={b} space={sp} />
+        <button className="btn signal block" onClick={() => setEnding(true)}>End session and pay</button>
+      </div>
+    );
+  } else if (b.kind === 'request' && b.status === 'quoted') {
+    action = (
+      <div className="action-card hot">
+        <span className="label">The host sent a price</span>
+        <div className="quote-box">
+          <strong className="display">{taka(b.quote.monthly)}<span className="small muted"> / month</span></strong>
+          <span className="small">{taka(b.quote.monthly * b.months)} for {b.months} months, plus the 2% service fee</span>
+          {b.quote.note && <p className="small">“{b.quote.note}”</p>}
+        </div>
+        <button className="btn signal block" onClick={() => navigate(`/book/${sp.id}?ref=${b.ref}`)}>Accept and pay</button>
+        <button className="btn ghost block" onClick={() => setConfirm('decline')}>Decline</button>
+      </div>
+    );
+  } else if (b.kind === 'request' && b.status === 'requested') {
+    action = (
+      <div className="action-card">
+        <span className="label">Waiting for {host.name.split(' ')[0]}</span>
+        <h3 className="h3">The host will reply with a price</h3>
+        <p className="small muted">They usually reply in about {host.response}. You’ll get a notification.</p>
+      </div>
+    );
+  } else if (b.status === 'expired') {
+    action = <div className="action-card"><h3 className="h3">This hold expired</h3><p className="small muted">Nobody checked in by {hhmm(b.from + HOLD_MINUTES)}, so the spot was released and the advance was kept.</p><button className="btn ghost block" onClick={() => navigate(`/space/${sp.id}`)}>Book again</button></div>;
+  } else if (b.status === 'declined') {
+    action = <div className="action-card"><h3 className="h3">The host declined</h3><p className="small muted">They don’t have room for this request. Try another yard nearby.</p><button className="btn ghost block" onClick={() => navigate(`/explore?cat=${encodeURIComponent(sp.type)}`)}>See similar spaces</button></div>;
+  }
+
+  const cancellable = (b.kind === 'hourly' && b.status === 'held' && now < at(b.date, b.from))
+    || (b.kind === 'monthly' && b.status === 'confirmed' && now < at(b.start, 0) - 48 * 3600000)
+    || (b.kind === 'request' && b.status === 'requested');
+  const paid = b.status === 'completed' || (b.kind !== 'hourly' && b.status === 'confirmed');
+  const showPass = !['requested', 'quoted', 'declined', 'cancelled', 'expired'].includes(b.status);
+  const hasDetails = b.kind === 'request';
+
+  const steps = b.kind === 'hourly' ? [
+    ['Spot held', b.createdAt, true],
+    ['Checked in', b.checkInAt, !!b.checkInAt],
+    ['Session ended and paid', b.endedAt, !!b.endedAt],
+  ] : b.kind === 'request' ? [
+    ['Request sent', b.createdAt, true],
+    ['Price received', b.quotedAt, ['quoted', 'confirmed'].includes(b.status)],
+    ['Paid and confirmed', b.paidAt, b.status === 'confirmed' || b.status === 'completed'],
+  ] : [['Booked and paid', b.createdAt, true], ['Moved in', null, b.status === 'completed']];
+  if (b.status === 'cancelled') steps.push(['Cancelled', b.cancelledAt, true, true]);
+  if (b.status === 'expired') steps.push(['Released · no check-in', b.expiredAt, true, true]);
+  if (b.status === 'declined') steps.push(['Declined by host', null, true, true]);
 
   return (
     <div className="page booking">
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <a href="#/trips">Bookings</a><Icon name="chevron" size={12} /><span aria-current="page" className="mono">{b.ref}</span>
-      </nav>
+      <nav className="crumbs" aria-label="Breadcrumb"><a href="#/trips"><Icon name="arrowLeft" size={14} /> Bookings</a></nav>
       <header className="page-head">
         <div>
-          <div className="row" style={{ gap: 8, marginBottom: 10 }}><Status status={b.status} />{live && <span className="tag signal">Window open</span>}</div>
+          <div className="row" style={{ gap: 8, marginBottom: 8 }}><Status status={b.status} /><span className="small muted mono">{b.ref}</span></div>
           <h1 className="h1">{sp.name}</h1>
+          <p className="muted">{whenText(b)}</p>
         </div>
         <div className="row">
-          <button className="btn ghost" onClick={() => { downloadIcs(b, sp); toast('Calendar file downloaded', { icon: 'calendar' }); }}><Icon name="calendar" />Calendar</button>
-          <button className="btn ghost" onClick={() => openReceipt(b, sp)}><Icon name="ticket" />Receipt</button>
+          {showPass && <button className="btn ghost" onClick={() => { downloadIcs(b, sp); toast('Calendar file downloaded', { icon: 'calendar' }); }}><Icon name="calendar" />Calendar</button>}
+          {paid && <button className="btn ghost" onClick={() => openReceipt(b, sp)}><Icon name="ticket" />Receipt</button>}
         </div>
       </header>
 
       <div className="booking-grid">
         <div className="booking-main">
-          <GatePass booking={b} space={sp} />
-
-          <section className="timeline" aria-label="Status">
-            {steps.map((s, i) => (
-              <div key={s.key} className={cx('tl-step', s.done && 'done', i === current && 'current', s.stop && 'stop')}>
-                <span className="tl-dot">{s.done && <Icon name={s.stop ? 'close' : 'check'} size={12} stroke={3} />}</span>
-                <span className="tl-label">{s.label}</span>
-                <span className="tl-time mono">{s.at ? stampTime(s.at) : '—'}</span>
-                {i < steps.length - 1 && <span className="tl-line"><motion.span initial={{ scaleX: 0 }} animate={{ scaleX: steps[i + 1].done ? 1 : 0 }} transition={{ duration: 0.6 }} /></span>}
+          {showPass ? <GatePass booking={b} space={sp} /> : hasDetails ? (
+            <section className="action-card">
+              <h2 className="h2">Your request</h2>
+              <dl style={{ margin: 0 }}>
+                <div className="kv"><dt>Storing</dt><dd>{b.goods}</dd></div>
+                <div className="kv"><dt>Amount</dt><dd>{b.size}</dd></div>
+                <div className="kv"><dt>Term</dt><dd>{b.months} months</dd></div>
+                {b.note && <div className="kv"><dt>Note</dt><dd>{b.note}</dd></div>}
+              </dl>
+            </section>
+          ) : null}
+          <section className="timeline" aria-label="Progress">
+            {steps.map(([label, ts, done, stop]) => (
+              <div key={label} className={cx('tl-step', done && 'done', stop && 'stop')}>
+                <span className="tl-dot">{done && <Icon name={stop ? 'close' : 'check'} size={12} stroke={3} />}</span>
+                <span className="tl-label">{label}</span>
+                <span className="tl-time">{ts ? stampTime(ts) : ''}</span>
               </div>
             ))}
           </section>
-
-          {events.length > 0 && (
-            <section className="gate-log">
-              <h2 className="label">Gate log</h2>
-              {events.slice().reverse().map((e) => (
-                <div key={e.id} className="gate-log-row"><span className="mono small">{clockTime(e.at)}</span><span className={`tag ${e.kind === 'denied' ? 'stop' : e.kind === 'arrival' ? 'amber' : 'go'}`}>{e.kind}</span><span className="small muted grow">{e.note}</span><span className="tiny muted">{relativeTime(e.at)}</span></div>
-              ))}
+          {b.kind === 'hourly' && b.status === 'completed' && (
+            <section className="action-card">
+              <h2 className="h2">Charges</h2>
+              <dl style={{ margin: 0 }}>
+                <div className="kv"><dt>Time used</dt><dd>{durationLabel(b.usedMinutes)}</dd></div>
+                <div className="kv"><dt>Billed {b.billedMinutes} min × {taka(sp.rate)}/h</dt><dd>{taka(b.subtotal)}</dd></div>
+                <div className="kv"><dt>Service fee</dt><dd>{taka(b.fee)}</dd></div>
+                <div className="kv"><dt>Advance</dt><dd>−{taka(b.advance)}</dd></div>
+                <div className="kv"><dt>Paid at checkout</dt><dd>{taka(b.duePaid ?? 0)}</dd></div>
+              </dl>
             </section>
           )}
         </div>
 
         <aside className="booking-side">
-          {facility && b.status === 'confirmed' && b.kind === 'hourly' && (
-            <div className={cx('action-card', live && 'hot')}>
-              <p className="label">{live ? 'You can check in now' : startsIn != null && startsIn > 0 ? `Window opens in ${durationLabel(startsIn)}` : today ? 'Window has passed' : 'Not today'}</p>
-              <h3 className="h3">Arriving at {facility.name}?</h3>
-              <p className="small muted">Tell the gate you’re close. The guard sees your plate and booking in the queue.</p>
-              <button className="btn signal block" disabled={!live} onClick={() => { actions.requestCheckIn(b.ref); toast('Gate notified. Have your plate visible.', { icon: 'shield' }); }}>
-                <Icon name="truck" />Request check-in
-              </button>
-            </div>
-          )}
-          {b.status === 'arriving' && (
-            <div className="action-card hot">
-              <p className="label"><span className="dot live" /> Waiting at the gate</p>
-              <h3 className="h3">The guard will scan your plate</h3>
-              <p className="small muted">Pull up to {facility?.gate}. This updates by itself when you’re checked in, even if the gate runs in another tab.</p>
-              <button className="btn block" onClick={() => window.open('#/gate', '_blank')}><Icon name="arrowUpRight" />Play the guard (new tab)</button>
-            </div>
-          )}
-          {b.status === 'on-site' && (
-            <div className="action-card go">
-              <p className="label">On site</p>
-              <h3 className="h3">Proceed to {b.bay ?? 'your space'}</h3>
-              <p className="small muted">Window ends {rangeLabel(b.from, b.to).split('–')[1]}. The gate records departure when you leave.</p>
-            </div>
-          )}
-
-          {extend.length > 0 && (
+          {action}
+          {b.kind !== 'hourly' && b.total != null && (
             <div className="action-card">
-              <p className="label">Need longer?</p>
-              <h3 className="h3">Extend your window</h3>
-              <div className="row wrap" style={{ gap: 6 }}>
-                {extend.map((m) => (
-                  <button key={m} className="btn ghost sm" onClick={() => { actions.extendBooking(b.ref, m); toast(`Extended by ${durationLabel(m)} · now until ${rangeLabel(b.from, b.to + m).split('–')[1]}`, { icon: 'clock' }); }}>
-                    +{durationLabel(m)} · {taka(Math.round(sp.rate * (m / 60) * 1.02))}
-                  </button>
-                ))}
-              </div>
+              <span className="label">Payment</span>
+              <dl style={{ margin: 0 }}>
+                <div className="kv"><dt>Subtotal</dt><dd>{taka(b.subtotal)}</dd></div>
+                <div className="kv"><dt>Service fee</dt><dd>{taka(b.fee)}</dd></div>
+                <div className="kv"><dt>Total · {b.pay}</dt><dd>{taka(b.total)}</dd></div>
+              </dl>
             </div>
           )}
-
-          <div className="action-card">
-            <p className="label">Payment</p>
-            <dl>
-              <div className="kv"><dt>Subtotal</dt><dd className="mono">{taka(b.subtotal)}</dd></div>
-              <div className="kv"><dt>Service fee</dt><dd className="mono">{taka(b.fee)}</dd></div>
-              <div className="kv"><dt>Total · {b.pay}</dt><dd className="mono">{taka(b.total)}</dd></div>
-            </dl>
-          </div>
-
           <div className="action-card map-card">
-            <CityMap mode="mini" spaces={[sp]} selectedId={sp.id} center={sp.at} width={520} pinLabel={pinLabel} trafficDensity={0.5} />
+            <SpaceMap mini spaces={[sp]} selectedId={sp.id} center={sp.ll} zoom={15} pinLabel={pinLabel} />
             <div className="map-card-foot">
-              <div><strong>{sp.area}</strong><p className="small muted">Host · {host.name}, {host.org}</p></div>
-              <button className="btn sm ghost" onClick={() => navigate(`/space/${sp.id}`)}>Listing</button>
+              <div><strong>{sp.area}</strong><p className="small muted">{host.name} · {host.org}</p></div>
+              <a className="btn sm ghost" href={`https://www.openstreetmap.org/directions?to=${sp.ll.join('%2C')}`} target="_blank" rel="noreferrer">Directions</a>
             </div>
           </div>
-
-          {cancellable && <button className="btn quiet block cancel-link" onClick={() => setConfirmCancel(true)}><Icon name="close" />Cancel booking</button>}
+          {cancellable && <button className="btn quiet block cancel-link" onClick={() => setConfirm('cancel')}><Icon name="close" />{b.kind === 'request' ? 'Withdraw request' : 'Cancel booking'}</button>}
         </aside>
       </div>
-      <Confirm open={confirmCancel} onClose={() => setConfirmCancel(false)} title="Cancel this booking?" confirmLabel="Cancel booking"
-        body={`${b.ref} at ${sp.name}. You’re inside the free cancellation period, so ${taka(b.total)} returns to ${b.pay}.`}
-        onConfirm={() => { actions.cancelBooking(b.ref); toast('Booking cancelled · refund started', { icon: 'refresh' }); }} />
+
+      {b.status === 'active' && <EndSession open={ending} onClose={() => setEnding(false)} b={b} space={sp} />}
+      <Confirm open={confirm === 'cancel'} onClose={() => setConfirm(null)} title={b.kind === 'request' ? 'Withdraw this request?' : 'Cancel this booking?'} confirmLabel={b.kind === 'request' ? 'Withdraw' : 'Cancel booking'}
+        body={b.kind === 'hourly' ? `You’re cancelling before ${hhmm(b.from)}, so the ${taka(b.advance)} advance is refunded.` : b.kind === 'request' ? 'The host won’t send you a price.' : `${taka(b.total)} is refunded to ${b.pay}.`}
+        onConfirm={() => { actions.cancelBooking(b.ref); toast('Cancelled', { icon: 'refresh' }); }} />
+      <Confirm open={confirm === 'decline'} onClose={() => setConfirm(null)} title="Decline this quote?" confirmLabel="Decline quote"
+        body="The host is told you’re not going ahead. You can send a new request later." onConfirm={() => { actions.cancelBooking(b.ref); toast('Quote declined', { icon: 'close' }); }} />
     </div>
   );
 }

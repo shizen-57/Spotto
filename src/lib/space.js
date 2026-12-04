@@ -1,13 +1,20 @@
-import { CATEGORIES } from './data.js';
+import { CATEGORIES, REQUEST_TYPES, VEHICLE_TYPES } from './data.js';
 import { num } from './format.js';
 
-// The renter's sample location: Sector 7, Uttara.
-export const HOME_POINT = [790, 600];
-const KM_PER_UNIT = 2 / 160;
+// The renter's sample location: Sector 7, Uttara. Replaced by device location when shared.
+export const HOME_POINT = [23.8728, 90.3994];
 
 export function distanceKm(space, from = HOME_POINT) {
-  return Math.hypot(space.at[0] - from[0], space.at[1] - from[1]) * KM_PER_UNIT + 0.3;
+  const rad = Math.PI / 180;
+  const [a, b] = [space.ll, from];
+  const dLat = (b[0] - a[0]) * rad;
+  const dLng = (b[1] - a[1]) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
+
+export const isRequestOnly = (space) => REQUEST_TYPES.has(space.type);
+export const needsVehicle = (space) => VEHICLE_TYPES.has(space.type);
 
 export function unitOf(space) {
   return CATEGORIES[space.type]?.unit ?? 'unit';
@@ -16,6 +23,7 @@ export function unitOf(space) {
 export function priceParts(space) {
   const unit = unitOf(space);
   if (space.per === 'hour') return { amount: `৳${num(space.rate)}`, unit: unit === 'space' ? 'per hour' : `per ${unit} · hour` };
+  if (isRequestOnly(space)) return { amount: `৳${num(space.rate)}`, unit: unit === 'sq ft' ? 'from, per sq ft · month' : `from, per ${unit} · month` };
   if (unit === 'sq ft') return { amount: `৳${num(space.rate)}`, unit: 'per sq ft · month' };
   if (space.type === 'Truck Yard') return { amount: `৳${num(space.rate)}`, unit: 'per month' };
   return { amount: `৳${num(space.rate)}`, unit: `per ${unit} · month` };

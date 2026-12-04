@@ -1,8 +1,10 @@
 import { motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { compactTaka, cx, taka } from '../lib/format.js';
+import { amountText, whenText } from '../lib/booking.js';
+import { HOLD_MINUTES } from '../lib/data.js';
 import { useNow } from '../lib/store.js';
-import { nowMinutes, rangeLabel } from '../lib/time.js';
+import { hhmm, nowMinutes } from '../lib/time.js';
 import { Plate, Status } from '../ui/bits.jsx';
 
 /* ---------- earnings chart ---------- */
@@ -56,57 +58,58 @@ export function EarningsChart({ series, labels }) {
   );
 }
 
-/* ---------- dock board (today's gantt) ---------- */
+/* ---------- today board ---------- */
 
-export function DockBoard({ space, bookings, onPick, from = 6, to = 22 }) {
+/**
+ * One lane per arrival today. Held spots show their 30-minute hold window; active sessions
+ * grow with the clock because their end isn't known yet.
+ */
+export function TodayBoard({ space, bookings, onPick, from = 6, to = 22 }) {
   useNow(20000);
-  const bays = ['Bay 1', 'Bay 2', 'Bay 3'];
   const span = (to - from) * 60;
-  const pct = (m) => ((m - from * 60) / span) * 100;
+  const pct = (m) => Math.max(0, Math.min(100, ((m - from * 60) / span) * 100));
   const now = nowMinutes();
-  const rows = useMemo(() => bays.map((bay) => ({ bay, items: bookings.filter((b) => b.bay === bay) })), [bookings]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mins = (ts) => { const d = new Date(ts); return d.getHours() * 60 + d.getMinutes(); };
+  const rows = [...bookings].sort((a, b) => a.from - b.from);
   return (
     <div className="board">
       <div className="board-axis">
         <span />
         <div>{Array.from({ length: to - from + 1 }, (_, i) => <span key={i} style={{ left: `${(i / (to - from)) * 100}%` }}>{String(from + i).padStart(2, '0')}</span>)}</div>
       </div>
-      {rows.map(({ bay, items }) => (
-        <div className="board-row" key={bay}>
-          <div className="board-label"><strong>{bay}</strong><span className="tiny muted">{bay === 'Bay 1' ? 'Company trucks' : 'Spotto'}</span></div>
-          <div className="board-track">
-            {Array.from({ length: to - from }, (_, i) => <span key={i} className="board-tick" style={{ left: `${(i / (to - from)) * 100}%` }} />)}
-            {space.hourly && <>
-              <span className="board-closed" style={{ left: 0, width: `${Math.max(0, pct(space.hourly.opens * 60))}%` }} />
-              <span className="board-closed" style={{ left: `${pct(space.hourly.closes * 60)}%`, right: 0 }} />
-            </>}
-            {bay === 'Bay 1' && <span className="board-held" style={{ left: `${pct(space.hourly.opens * 60)}%`, width: `${pct(space.hourly.closes * 60) - pct(space.hourly.opens * 60)}%` }}>Held for internal loading</span>}
-            {items.map((b, i) => (
-              <motion.button key={b.ref} className={cx('board-block', `bb-${b.status}`)} style={{ left: `${pct(b.from)}%`, width: `${pct(b.to) - pct(b.from)}%` }}
-                initial={{ scaleX: 0, opacity: 0 }} animate={{ scaleX: 1, opacity: 1 }} transition={{ delay: 0.2 + i * 0.08, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                onClick={() => onPick?.(b)} title={`${b.renter === 'you' ? 'You' : b.renter} · ${rangeLabel(b.from, b.to)}`}>
-                <strong className="truncate">{b.renter === 'you' ? 'Rahman Apparel' : b.renter}</strong>
-                <span className="mono truncate">{rangeLabel(b.from, b.to)}</span>
-              </motion.button>
-            ))}
-            {now >= from * 60 && now <= to * 60 && <span className="board-now" style={{ left: `${pct(now)}%` }} />}
+      {rows.length === 0 && <p className="board-empty small muted">No arrivals booked today.</p>}
+      {rows.map((b) => {
+        const start = b.checkInAt ? mins(b.checkInAt) : b.from;
+        const end = b.status === 'completed' ? mins(b.endedAt) : b.status === 'active' ? now : b.from + HOLD_MINUTES;
+        return (
+          <div className="board-row" key={b.ref}>
+            <div className="board-label"><strong className="truncate">{b.renter === 'you' ? 'Rahman Apparel' : b.renter}</strong><span className="tiny muted">{b.ref}</span></div>
+            <div className="board-track">
+              {Array.from({ length: to - from }, (_, i) => <span key={i} className="board-tick" style={{ left: `${(i / (to - from)) * 100}%` }} />)}
+              <button className={cx('board-block', `bb-${b.status}`)} style={{ left: `${pct(start)}%`, width: `${Math.max(1.5, pct(end) - pct(start))}%` }} onClick={() => onPick?.(b)}
+                title={`${b.ref} · ${b.status}`}>
+                <span className="truncate">{b.status === 'held' ? `Arrives ${hhmm(b.from)}` : b.status === 'active' ? `In since ${hhmm(start)}` : b.status === 'completed' ? `${hhmm(start)}–${hhmm(end)}` : b.status}</span>
+              </button>
+              {now >= from * 60 && now <= to * 60 && <span className="board-now" style={{ left: `${pct(now)}%` }} />}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
-export function BookingSummary({ b, space }) {
+export function BookingSummary({ b, space, renter }) {
   return (
     <div className="stack">
       <div className="row between"><span className="mono" style={{ fontWeight: 700 }}>{b.ref}</span><Status status={b.status} /></div>
-      <dl>
-        <div className="kv"><dt>Renter</dt><dd>{b.renter === 'you' ? 'Rahman Apparel Sourcing' : b.renter}</dd></div>
-        <div className="kv"><dt>Space</dt><dd>{space.name}{b.bay ? ` · ${b.bay}` : ''}</dd></div>
-        <div className="kv"><dt>When</dt><dd className="mono">{b.kind === 'hourly' ? `${b.date} · ${rangeLabel(b.from, b.to)}` : `${b.start} · ${b.months} mo`}</dd></div>
-        <div className="kv"><dt>Vehicle</dt><dd><Plate plate={b.plate} size="sm" /></dd></div>
-        <div className="kv"><dt>Your payout</dt><dd className="mono">{taka(Math.round(b.subtotal * 0.9))} <span className="muted small">after 10% commission</span></dd></div>
+      <dl style={{ margin: 0 }}>
+        <div className="kv"><dt>Renter</dt><dd>{renter}</dd></div>
+        <div className="kv"><dt>Space</dt><dd>{space.name}</dd></div>
+        <div className="kv"><dt>When</dt><dd>{whenText(b)}</dd></div>
+        {b.kind === 'request' && <div className="kv"><dt>Storing</dt><dd>{b.goods} · {b.size}</dd></div>}
+        {b.plate && <div className="kv"><dt>Vehicle</dt><dd><Plate plate={b.plate} size="sm" /></dd></div>}
+        <div className="kv"><dt>Amount</dt><dd>{amountText(b)}</dd></div>
       </dl>
     </div>
   );

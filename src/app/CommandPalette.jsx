@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon.jsx';
 import { toast } from '../ui/overlay.jsx';
 
 const PAGES = [
+  ['Home', '/', 'home', 'Renting'],
   ['Explore the map', '/explore', 'map', 'Renter'],
   ['My bookings', '/trips', 'ticket', 'Renter'],
   ['Saved spaces', '/saved', 'heart', 'Renter'],
@@ -17,10 +18,7 @@ const PAGES = [
   ['List a new space', '/host/new', 'plus', 'Host'],
   ['My listings', '/host/listings', 'grid', 'Host'],
   ['Incoming reservations', '/host/reservations', 'calendar', 'Host'],
-  ['Camera vacancy alerts', '/host/cameras', 'camera', 'Host'],
-  ['Open the gate console', '/gate', 'barrier', 'Gate'],
-  ['Play the factory walkthrough', '/tour', 'play', 'Walkthrough'],
-  ['Start screen', '/', 'door', 'Spotto'],
+  ['Storage requests', '/host/reservations?tab=requests', 'info', 'Host'],
 ];
 
 export function CommandPalette({ open, onClose }) {
@@ -44,7 +42,7 @@ export function CommandPalette({ open, onClose }) {
     if (spaces.length) groups.push(['Spaces', spaces]);
     const cats = needle ? Object.keys(CATEGORIES).filter((c) => hit(c)).map((c) => ({ key: 'c' + c, icon: 'filter', title: `All ${c.toLowerCase()} listings`, meta: CATEGORIES[c].blurb, run: () => navigate(`/explore?cat=${encodeURIComponent(c)}`) })) : [];
     if (cats.length) groups.push(['Categories', cats]);
-    const bookings = st.bookings.filter((b) => needle && (hit(b.ref, b.renter) || (plateNeedle.length > 2 && normalizePlate(b.plate).includes(plateNeedle)))).slice(0, 5)
+    const bookings = st.bookings.filter((b) => needle && (hit(b.ref, b.renter) || (plateNeedle.length > 2 && b.plate && normalizePlate(b.plate).includes(plateNeedle)))).slice(0, 5)
       .map((b) => {
         const sp = spaceById(st, b.spaceId);
         const mine = b.renter === 'you';
@@ -55,7 +53,6 @@ export function CommandPalette({ open, onClose }) {
     if (pages.length) groups.push(['Go to', pages]);
     const acts = [
       ['Reset demo data', 'refresh', () => { actions.reset(); toast('Demo data restored', { icon: 'refresh' }); }],
-      ['Open the gate console in a new tab', 'arrowUpRight', () => window.open('#/gate', '_blank')],
     ].filter(([t]) => hit(t)).map(([t, icon, run]) => ({ key: 'a' + t, icon, title: t, meta: 'Action', run }));
     if (acts.length) groups.push(['Actions', acts]);
     return groups;

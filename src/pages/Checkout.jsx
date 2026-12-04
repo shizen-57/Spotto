@@ -1,205 +1,280 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useState } from 'react';
-import { FACILITIES } from '../lib/data.js';
+import { useMemo, useState } from 'react';
+import { ADVANCE, HOLD_MINUTES } from '../lib/data.js';
 import { cx, num, taka } from '../lib/format.js';
+import { downloadIcs } from '../lib/ics.js';
 import { navigate } from '../lib/router.js';
-import { unitOf } from '../lib/space.js';
-import { actions, quote, slotStates, spaceById, useApp } from '../lib/store.js';
-import { dayKey, durationLabel, fullDate, rangeLabel, shortDate, SLOT } from '../lib/time.js';
-import { Plate } from '../ui/bits.jsx';
-import { Blueprint } from '../ui/Blueprint.jsx';
+import { needsVehicle, unitOf } from '../lib/space.js';
+import { actions, arrivalStates, bookingByRef, monthlyQuote, spaceById, useApp } from '../lib/store.js';
+import { addDays, dayKey, fullDate, hhmm, shortDate, SLOT } from '../lib/time.js';
+import { Empty, Plate } from '../ui/bits.jsx';
+import { SpacePhoto } from '../ui/Photo.jsx';
 import { GatePass } from '../ui/GatePass.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { toast } from '../ui/overlay.jsx';
 import { PlateBuilder } from '../ui/PlateBuilder.jsx';
-import { downloadIcs } from '../lib/ics.js';
 import NotFound from './NotFound.jsx';
 import './checkout.css';
 
-const METHODS = [
-  { id: 'bKash', label: 'bKash', note: 'Mobile wallet', field: 'Wallet number', placeholder: '01X-XXXX-XXXX' },
-  { id: 'Nagad', label: 'Nagad', note: 'Mobile wallet', field: 'Wallet number', placeholder: '01X-XXXX-XXXX' },
-  { id: 'Card', label: 'Card', note: 'Visa or Mastercard', field: 'Card number', placeholder: '4242 4242 4242 4242' },
-  { id: 'Invoice', label: 'Company invoice', note: 'Net 15 · for verified businesses', field: 'PO number (optional)', placeholder: 'PO-2026-118' },
-];
+const METHODS = {
+  bKash: { label: 'bKash', note: 'Approve in the bKash app' },
+  Nagad: { label: 'Nagad', note: 'Approve in the Nagad app' },
+  Card: { label: 'Debit or credit card', note: 'Visa, Mastercard, Amex' },
+  Invoice: { label: 'Company invoice', note: 'Pay within 15 days' },
+};
 
-const STAGES = ['Authorising payment', 'Holding your slot', 'Issuing your pass'];
+const digits = (s) => s.replace(/\D/g, '');
+function luhn(n) {
+  let sum = 0;
+  for (let i = 0; i < n.length; i++) {
+    let d = Number(n[n.length - 1 - i]);
+    if (i % 2) { d *= 2; if (d > 9) d -= 9; }
+    sum += d;
+  }
+  return n.length >= 13 && sum % 10 === 0;
+}
+function expiryValid(v) {
+  const m = /^(\d{2})\/(\d{2})$/.exec(v);
+  if (!m || +m[1] < 1 || +m[1] > 12) return false;
+  const end = new Date(2000 + +m[2], +m[1], 1);
+  return end > new Date();
+}
+
+function validate(method, f) {
+  const e = {};
+  if (method === 'bKash' || method === 'Nagad') {
+    if (!/^01[3-9]\d{8}$/.test(digits(f.wallet))) e.wallet = 'Enter an 11-digit mobile number starting with 01';
+  } else if (method === 'Card') {
+    if (f.name.trim().length < 2) e.name = 'Enter the name on the card';
+    if (!luhn(digits(f.card))) e.card = 'Check the card number';
+    if (!expiryValid(f.expiry)) e.expiry = 'Use MM/YY, not expired';
+    if (!/^\d{3,4}$/.test(f.cvc)) e.cvc = '3 or 4 digits';
+  } else if (method === 'Invoice') {
+    if (f.company.trim().length < 2) e.company = 'Enter the company to invoice';
+  }
+  return e;
+}
+
+const STAGES = { bKash: ['Sending request to bKash', 'Waiting for approval', 'Confirming booking'], Nagad: ['Sending request to Nagad', 'Waiting for approval', 'Confirming booking'], Card: ['Checking card', 'Authorising payment', 'Confirming booking'], Invoice: ['Creating invoice', 'Confirming booking'] };
 
 export default function Checkout({ params, query }) {
   const st = useApp();
   const space = spaceById(st, params.id);
+  const quoted = query.ref ? bookingByRef(st, query.ref) : null;
+  const mode = quoted ? 'quote' : space?.per === 'hour' ? 'hourly' : 'monthly';
   const [plate, setPlate] = useState(st.profile.vehicles[0] ?? '');
   const [adding, setAdding] = useState(st.profile.vehicles.length === 0);
-  const [method, setMethod] = useState(st.profile.pay ?? 'bKash');
-  const [account, setAccount] = useState('');
-  const [agree, setAgree] = useState(true);
+  const [method, setMethod] = useState(st.profile.pay === 'Invoice' && mode === 'hourly' ? 'bKash' : st.profile.pay ?? 'bKash');
+  const [f, setF] = useState({ wallet: st.profile.phone ?? '', name: st.profile.name, card: '', expiry: '', cvc: '', company: st.profile.company, po: '' });
+  const [tried, setTried] = useState(false);
+  const [agree, setAgree] = useState(false);
   const [stage, setStage] = useState(-1);
   const [done, setDone] = useState(null);
 
-  const hourly = space?.per === 'hour';
-  const draft = useMemo(() => (hourly
-    ? { date: query.date ?? dayKey(), from: Number(query.from ?? 600), to: Number(query.to ?? 720) }
-    : { qty: Number(query.qty ?? 1), months: Number(query.months ?? 1), start: query.start ?? dayKey() }), [hourly, query]);
-
-  useEffect(() => {
-    if (!plate && st.profile.vehicles[0]) setPlate(st.profile.vehicles[0]);
-  }, [st.profile.vehicles, plate]);
+  const draft = useMemo(() => (mode === 'hourly'
+    ? { date: query.date ?? dayKey(), from: Number(query.from ?? 600) }
+    : { qty: Number(query.qty ?? 1), months: Number(query.months ?? 1), start: query.start ?? dayKey() }), [mode, query]);
 
   if (!space) return <NotFound />;
-  const q = quote(space, draft);
-  const unit = unitOf(space);
-  const m = METHODS.find((x) => x.id === method);
-  const facility = space.gate ? FACILITIES[space.gate] : null;
-
-  const stillFree = () => {
-    if (!hourly) return true;
-    const states = slotStates(st, space, draft.date);
-    return states.slice(draft.from / SLOT, draft.to / SLOT).every((s) => s === 'open');
-  };
-
-  const pay = () => {
-    if (!plate) return toast('Add the vehicle that will arrive', { tone: 'stop', icon: 'alert' });
-    if (!stillFree()) {
-      toast('Someone just took part of that window. Pick another time.', { tone: 'stop', icon: 'alert' });
-      return navigate(`/space/${space.id}`);
-    }
-    setStage(0);
-    STAGES.forEach((_, i) => setTimeout(() => setStage(i + 1), 650 * (i + 1)));
-    setTimeout(() => {
-      const b = actions.createBooking(space, { ...draft, plate, pay: method });
-      actions.updateProfile({ pay: method });
-      setDone(b);
-      setStage(-1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, 650 * STAGES.length + 300);
-  };
-
   if (done) {
-    const live = st.bookings.find((b) => b.ref === done.ref) ?? done;
+    const b = bookingByRef(st, done);
     return (
       <div className="page page-narrow confirm">
-        <motion.div className="confirm-head" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-          <motion.span className="confirm-check" initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 400, damping: 14, delay: 0.1 }}>
-            <Icon name="check" size={28} stroke={2.6} />
-          </motion.span>
-          <p className="label">Booking {live.ref} · paid with {live.pay}</p>
-          <h1 className="h1">You’re booked.</h1>
-          <p className="lede">{facility ? `Show this pass at ${facility.name}, ${facility.gate}. The guard matches your plate to the booking.` : 'Your pass and receipt are saved under Bookings.'}</p>
-        </motion.div>
-        <motion.div initial={{ opacity: 0, y: 40, rotateX: 25 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ delay: 0.25, type: 'spring', stiffness: 120, damping: 16 }}>
-          <GatePass booking={live} space={space} />
-        </motion.div>
+        <div className="confirm-head">
+          <motion.span className="confirm-check" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 16 }}><Icon name="check" size={26} stroke={2.6} /></motion.span>
+          <h1 className="h1">{mode === 'hourly' ? 'Your spot is held' : 'Booking confirmed'}</h1>
+          <p className="lede">{mode === 'hourly'
+            ? `Arrive by ${hhmm(b.from + HOLD_MINUTES)} on ${fullDate(b.date)} and tap “I’ve arrived”. After that the spot is released.`
+            : `Move in from ${fullDate(b.start)}. Your pass and receipt are under Bookings.`}</p>
+        </div>
+        <GatePass booking={b} space={space} />
         <div className="confirm-actions">
-          <button className="btn signal lg" onClick={() => navigate(`/trips/${live.ref}`)}>Open booking<Icon name="arrow" /></button>
-          <button className="btn ghost lg" onClick={() => { downloadIcs(live, space); toast('Calendar file downloaded', { icon: 'calendar' }); }}><Icon name="calendar" />Add to calendar</button>
-          {facility && <button className="btn ghost lg" onClick={() => window.open('#/gate', '_blank')}><Icon name="arrowUpRight" />Open the gate in a new tab</button>}
+          <button className="btn signal lg" onClick={() => navigate(`/trips/${b.ref}`)}>View booking<Icon name="arrow" /></button>
+          <button className="btn ghost lg" onClick={() => { downloadIcs(b, space); toast('Calendar file downloaded', { icon: 'calendar' }); }}><Icon name="calendar" />Add to calendar</button>
         </div>
       </div>
     );
   }
 
+  if (query.ref && quoted?.status !== 'quoted') {
+    return (
+      <div className="page page-narrow">
+        <Empty icon="ticket" title="Nothing to pay here" body="This quote was already paid, declined or doesn’t exist."
+          action={<button className="btn signal" onClick={() => navigate(quoted ? `/trips/${quoted.ref}` : '/trips')}>Go to bookings</button>} />
+      </div>
+    );
+  }
+
+  const vehicle = needsVehicle(space);
+  const unit = unitOf(space);
+  let lines;
+  let payNow;
+  if (mode === 'hourly') {
+    payNow = ADVANCE;
+    lines = [['Advance to hold the spot', taka(ADVANCE)]];
+  } else if (mode === 'quote') {
+    const sub = quoted.quote.monthly * quoted.months;
+    const fee = Math.round(sub * 0.02);
+    payNow = sub + fee;
+    lines = [[`${taka(quoted.quote.monthly)} × ${quoted.months} mo`, taka(sub)], ['Service fee (2%)', taka(fee)]];
+  } else {
+    const q = monthlyQuote(space, draft.qty, draft.months);
+    payNow = q.total;
+    lines = [[`${space.capacity > 1 ? `${num(draft.qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (draft.qty > 1 ? 's' : '')} × ` : ''}${draft.months} mo × ${taka(space.rate)}`, taka(q.subtotal)], ['Service fee (2%)', taka(q.fee)]];
+  }
+  const methods = Object.keys(METHODS).filter((m) => m !== 'Invoice' || mode !== 'hourly');
+  const errors = validate(method, f);
+  const ready = Object.keys(errors).length === 0 && agree && (!vehicle || plate);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const err = (k) => tried && errors[k] && <span className="field-error">{errors[k]}</span>;
+
+  const pay = (e) => {
+    e.preventDefault();
+    setTried(true);
+    if (!ready) return toast(!agree ? 'Accept the booking terms to continue' : vehicle && !plate ? 'Choose the vehicle that will arrive' : 'Check the payment details', { tone: 'stop', icon: 'alert' });
+    if (mode === 'hourly' && arrivalStates(st, space, draft.date)[draft.from / SLOT] !== 'open') {
+      toast('That arrival time was just taken. Pick another.', { tone: 'stop', icon: 'alert' });
+      return navigate(`/space/${space.id}`);
+    }
+    const steps = STAGES[method];
+    setStage(0);
+    steps.forEach((_, i) => setTimeout(() => setStage(i + 1), 700 * (i + 1)));
+    setTimeout(() => {
+      let b;
+      const p = vehicle ? plate : undefined;
+      if (mode === 'hourly') b = actions.holdSpot(space, { ...draft, plate: p, pay: method });
+      else if (mode === 'quote') { actions.payQuote(quoted.ref, method); b = quoted; }
+      else b = actions.createMonthly(space, { ...draft, plate: p, pay: method });
+      if (method !== 'Card') actions.updateProfile({ pay: method });
+      setDone(b.ref);
+      setStage(-1);
+      window.scrollTo({ top: 0 });
+    }, 700 * steps.length + 250);
+  };
+
   return (
     <div className="page checkout">
       <nav className="crumbs" aria-label="Breadcrumb">
-        <a href="#/explore">Explore</a><Icon name="chevron" size={12} />
-        <a href={`#/space/${space.id}`}>{space.name}</a><Icon name="chevron" size={12} /><span aria-current="page">Checkout</span>
+        <a href={`#/space/${space.id}`}><Icon name="arrowLeft" size={14} /> Back to {space.name}</a>
       </nav>
-      <div className="checkout-grid">
+      <form className="checkout-grid" onSubmit={pay} noValidate>
         <div className="checkout-steps">
-          <h1 className="h1">Confirm and pay</h1>
+          <h1 className="h1">Payment</h1>
+
+          {vehicle && (
+            <section className="co-step">
+              <h2 className="h2">Vehicle</h2>
+              <p className="muted small">The host checks this registration when you arrive.</p>
+              <div className="vehicle-grid" role="radiogroup" aria-label="Vehicle">
+                {st.profile.vehicles.map((v) => (
+                  <button type="button" key={v} role="radio" aria-checked={plate === v} className={cx('vehicle-opt', plate === v && 'on')} onClick={() => setPlate(v)}>
+                    <Plate plate={v} size="md" />
+                  </button>
+                ))}
+                <button type="button" className={cx('vehicle-opt vehicle-add', adding && 'on')} onClick={() => setAdding((a) => !a)} aria-expanded={adding}><Icon name="plus" />Add vehicle</button>
+              </div>
+              <AnimatePresence>
+                {adding && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
+                    <PlateBuilder onAdd={(p) => { if (actions.addVehicle(p)) { setPlate(p); setAdding(false); toast('Vehicle saved', { icon: 'truck' }); } else toast('That vehicle is already saved', { tone: 'stop', icon: 'alert' }); }} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </section>
+          )}
 
           <section className="co-step">
-            <header><span className="co-num mono">01</span><h2 className="h2">Vehicle</h2></header>
-            <p className="muted small">{facility ? 'The gate reads this plate on arrival, so it has to match the vehicle that comes.' : 'Used on your pass for site access.'}</p>
-            <div className="vehicle-grid" role="radiogroup" aria-label="Vehicle">
-              {st.profile.vehicles.map((v) => (
-                <button key={v} role="radio" aria-checked={plate === v} className={cx('vehicle-opt', plate === v && 'on')} onClick={() => setPlate(v)}>
-                  <Plate plate={v} size="md" />
-                  <span className="vehicle-check"><Icon name="check" size={14} stroke={2.6} /></span>
-                </button>
-              ))}
-              <button className={cx('vehicle-opt vehicle-add', adding && 'on')} onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
-                <Icon name="plus" />Add a vehicle
-              </button>
-            </div>
-            <AnimatePresence>
-              {adding && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
-                  <PlateBuilder onAdd={(p) => { if (actions.addVehicle(p)) { setPlate(p); setAdding(false); toast('Vehicle added to your profile', { icon: 'truck' }); } else toast('That vehicle is already saved', { tone: 'stop', icon: 'alert' }); }} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </section>
-
-          <section className="co-step">
-            <header><span className="co-num mono">02</span><h2 className="h2">Payment</h2></header>
-            <div className="method-grid" role="radiogroup" aria-label="Payment method">
-              {METHODS.map((x) => (
-                <button key={x.id} role="radio" aria-checked={method === x.id} className={cx('method', method === x.id && 'on')} onClick={() => setMethod(x.id)}>
+            <h2 className="h2">Pay with</h2>
+            <div className="method-list" role="radiogroup" aria-label="Payment method">
+              {methods.map((m) => (
+                <button type="button" key={m} role="radio" aria-checked={method === m} className={cx('method', method === m && 'on')} onClick={() => setMethod(m)}>
                   <span className="method-radio" />
-                  <span className="grow"><strong>{x.label}</strong><span className="muted small">{x.note}</span></span>
+                  <span className="grow"><strong>{METHODS[m].label}</strong><span className="muted small">{METHODS[m].note}</span></span>
                 </button>
               ))}
             </div>
-            <label className="fieldset" style={{ marginTop: 14 }}>
-              <span className="label">{m.field}</span>
-              <input className="field mono" value={account} onChange={(e) => setAccount(e.target.value)} placeholder={m.placeholder} autoComplete="off" />
-              <span className="field-hint">Simulated. Nothing is charged and no details are stored or sent.</span>
-            </label>
+
+            <div className="method-fields">
+              {(method === 'bKash' || method === 'Nagad') && (
+                <label className="fieldset"><span className="label">{method} account number</span>
+                  <input className={cx('field', tried && errors.wallet && 'invalid')} inputMode="tel" autoComplete="tel" value={f.wallet} onChange={set('wallet')} placeholder="01XXXXXXXXX" />
+                  {err('wallet') || <span className="field-hint">You’ll approve {taka(payNow)} in the {method} app.</span>}
+                </label>
+              )}
+              {method === 'Card' && (
+                <div className="card-fields">
+                  <label className="fieldset span2"><span className="label">Name on card</span><input className={cx('field', tried && errors.name && 'invalid')} autoComplete="cc-name" value={f.name} onChange={set('name')} />{err('name')}</label>
+                  <label className="fieldset span2"><span className="label">Card number</span>
+                    <input className={cx('field mono', tried && errors.card && 'invalid')} inputMode="numeric" autoComplete="cc-number" value={f.card} placeholder="1234 5678 9012 3456"
+                      onChange={(e) => setF((x) => ({ ...x, card: digits(e.target.value).slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ') }))} />{err('card')}
+                  </label>
+                  <label className="fieldset"><span className="label">Expiry</span>
+                    <input className={cx('field mono', tried && errors.expiry && 'invalid')} inputMode="numeric" autoComplete="cc-exp" value={f.expiry} placeholder="MM/YY"
+                      onChange={(e) => { const d = digits(e.target.value).slice(0, 4); setF((x) => ({ ...x, expiry: d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d })); }} />{err('expiry')}
+                  </label>
+                  <label className="fieldset"><span className="label">Security code</span>
+                    <input className={cx('field mono', tried && errors.cvc && 'invalid')} inputMode="numeric" autoComplete="cc-csc" value={f.cvc} placeholder="CVC" onChange={(e) => setF((x) => ({ ...x, cvc: digits(e.target.value).slice(0, 4) }))} />{err('cvc')}
+                  </label>
+                  <p className="tiny muted span2">Test with 4242 4242 4242 4242 and any future date.</p>
+                </div>
+              )}
+              {method === 'Invoice' && (
+                <div className="card-fields">
+                  <label className="fieldset span2"><span className="label">Company name</span><input className={cx('field', tried && errors.company && 'invalid')} value={f.company} onChange={set('company')} />{err('company')}</label>
+                  <label className="fieldset span2"><span className="label">Purchase order (optional)</span><input className="field" value={f.po} onChange={set('po')} placeholder="PO-2026-118" /></label>
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="co-step">
-            <header><span className="co-num mono">03</span><h2 className="h2">House rules</h2></header>
+            <h2 className="h2">Before you pay</h2>
             <ul className="rules">
-              {hourly ? <>
-                <li>Arrive within your window. The gate allows 15 minutes early.</li>
-                <li>Extend from your pass if the bay is still free; otherwise depart on time.</li>
-                <li>Free cancellation until the window starts.</li>
+              {mode === 'hourly' ? <>
+                <li>The spot is held until {hhmm(draft.from + HOLD_MINUTES)}. If you haven’t checked in by then, it’s released and the {taka(ADVANCE)} advance isn’t refunded.</li>
+                <li>You pay {taka(space.rate)} per hour, in 30-minute steps, when you leave. The advance is deducted.</li>
+                <li>Cancel before {hhmm(draft.from)} for a full refund of the advance.</li>
               </> : <>
-                <li>Move in from {fullDate(draft.start)}. Access per site hours.</li>
-                <li>Monthly renewal unless cancelled 7 days before term end.</li>
                 <li>Free cancellation until 48 hours before move-in.</li>
+                <li>Renews monthly unless you cancel 7 days before the term ends.</li>
               </>}
             </ul>
-            <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to the host’s rules and Spotto’s booking terms.</span></label>
+            <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to these terms and the host’s rules.</span></label>
           </section>
         </div>
 
         <aside className="co-summary">
           <div className="co-card">
-            <div className="co-art"><Blueprint type={space.type} seed={space.id} label={space.name} /></div>
-            <div className="co-body">
-              <p className="label">{space.type} · {space.area}</p>
-              <h3 className="h3">{space.name}</h3>
-              <dl>
-                {hourly ? <>
-                  <div className="kv"><dt>Date</dt><dd>{fullDate(draft.date)}</dd></div>
-                  <div className="kv"><dt>Window</dt><dd className="mono">{rangeLabel(draft.from, draft.to)} · {durationLabel(draft.to - draft.from)}</dd></div>
-                </> : <>
-                  <div className="kv"><dt>Reserved</dt><dd>{unit === 'sq ft' ? `${num(draft.qty)} sq ft` : `${draft.qty} ${unit}${draft.qty > 1 ? 's' : ''}`}</dd></div>
-                  <div className="kv"><dt>Term</dt><dd>{draft.months} {draft.months === 1 ? 'month' : 'months'} from {shortDate(draft.start)}</dd></div>
-                </>}
-                <div className="kv"><dt>{q.basis}</dt><dd className="mono">{taka(q.subtotal)}</dd></div>
-                <div className="kv"><dt>Service fee · 2%</dt><dd className="mono">{taka(q.fee)}</dd></div>
-              </dl>
-              <div className="booker-total"><span>Total</span><strong className="mono">{taka(q.total)}</strong></div>
-              <button className="btn signal lg block" onClick={pay} disabled={!agree || stage >= 0 || !plate}>
-                Pay {taka(q.total)} with {method}<Icon name="arrow" />
-              </button>
-              <p className="tiny muted center">Demo payment. Your browser stores the booking.</p>
+            <div className="co-head">
+              <div className="co-art"><SpacePhoto space={space} /></div>
+              <div><strong>{space.name}</strong><span className="small muted">{space.area}</span></div>
             </div>
+            <dl>
+              {mode === 'hourly' ? <>
+                <div className="kv"><dt>Arrive</dt><dd>{shortDate(draft.date)}, {hhmm(draft.from)}</dd></div>
+                <div className="kv"><dt>Held until</dt><dd>{hhmm(draft.from + HOLD_MINUTES)}</dd></div>
+                <div className="kv"><dt>Rate</dt><dd>{taka(space.rate)}/h, paid on exit</dd></div>
+              </> : <>
+                <div className="kv"><dt>From</dt><dd>{shortDate(mode === 'quote' ? quoted.start : draft.start)}</dd></div>
+                <div className="kv"><dt>Until</dt><dd>{shortDate(addDays(mode === 'quote' ? quoted.start : draft.start, (mode === 'quote' ? quoted.months : draft.months) * 30))}</dd></div>
+              </>}
+              <div className="co-lines">{lines.map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</div>
+            </dl>
+            <div className="booker-total"><span>Pay now</span><strong>{taka(payNow)}</strong></div>
+            <button className="btn signal lg block" disabled={stage >= 0}>Pay {taka(payNow)} {method === 'Invoice' ? 'by invoice' : method === 'Card' ? 'by card' : `with ${method}`}</button>
+            <p className="tiny muted center"><Icon name="shield" size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> Prototype: no money moves and no details leave this browser.</p>
           </div>
         </aside>
-      </div>
+      </form>
 
       <AnimatePresence>
         {stage >= 0 && (
           <motion.div className="processing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="processing-card">
-              <div className="processing-bar"><motion.span animate={{ width: `${(stage / STAGES.length) * 100}%` }} transition={{ duration: 0.5 }} /></div>
-              {STAGES.map((s, i) => (
+            <div className="processing-card" role="status">
+              <strong className="h3">Paying {taka(payNow)}</strong>
+              {STAGES[method].map((s, i) => (
                 <div key={s} className={cx('processing-step', i < stage && 'done', i === stage && 'now')}>
-                  <span className="processing-dot">{i < stage ? <Icon name="check" size={13} stroke={3} /> : null}</span>{s}{i === stage && <span className="ellipsis" />}
+                  <span className="processing-dot">{i < stage && <Icon name="check" size={12} stroke={3} />}</span>{s}
                 </div>
               ))}
             </div>

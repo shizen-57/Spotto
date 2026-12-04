@@ -1,0 +1,42 @@
+import { HOLD_MINUTES } from './data.js';
+import { taka } from './format.js';
+import { addDays, clockTime, dayName, durationLabel, hhmm, shortDate } from './time.js';
+
+export const renterName = (b, st) => (b.renter === 'you' ? st.profile.company : b.renter);
+
+/** One line describing when a booking happens, in the terms renters think in. */
+export function whenText(b) {
+  if (b.kind === 'hourly') {
+    const day = dayName(b.date);
+    if (b.status === 'held') return `${day} · arrive ${hhmm(b.from)} · held until ${hhmm(b.from + HOLD_MINUTES)}`;
+    if (b.status === 'active') return `Checked in at ${clockTime(b.checkInAt)}`;
+    if (b.status === 'completed') return `${day} · ${clockTime(b.checkInAt)}–${clockTime(b.endedAt)} · ${durationLabel(b.usedMinutes ?? 0)}`;
+    return `${day} · arrival ${hhmm(b.from)}`;
+  }
+  const until = shortDate(addDays(b.start, b.months * 30));
+  if (b.kind === 'request') return `From ${shortDate(b.start)} · ${b.months} mo · ${b.goods}`;
+  return `${shortDate(b.start)} – ${until} · ${b.months} mo`;
+}
+
+export function amountText(b) {
+  if (b.kind === 'hourly') {
+    if (b.status === 'held') return `${taka(b.advance)} advance`;
+    if (b.status === 'active') return 'Meter running';
+    if (b.status === 'completed') return taka(b.total);
+    if (b.status === 'expired') return `${taka(b.advance)} kept`;
+    return `${taka(b.advance)} refunded`;
+  }
+  if (b.kind === 'request') {
+    if (b.status === 'requested') return 'Awaiting quote';
+    if (b.status === 'quoted') return `${taka(b.quote.monthly)}/mo quoted`;
+    if (b.status === 'declined') return '—';
+  }
+  return taka(b.total ?? 0);
+}
+
+/** Bucket for the renter's Bookings tabs. */
+export function bucket(b) {
+  if (['cancelled', 'expired', 'declined'].includes(b.status)) return 'closed';
+  if (b.status === 'completed') return 'past';
+  return 'upcoming';
+}
