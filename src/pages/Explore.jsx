@@ -128,7 +128,7 @@ export default function Explore({ query }) {
         {openNow.length > 0 && mode === 'any' && cat === 'All' && !query.q && (
           <button className="open-now" onClick={() => setQuery({ mode: 'hour' })}>
             <span className="dot live" />
-            <span className="grow"><strong>{openNow.length === 1 ? '1 space has' : `${openNow.length} spaces have`} room right now</strong> <span className="small">· hold for 50% of 1h rate</span></span>
+            <span className="grow"><strong>{openNow.length === 1 ? '1 space has' : `${openNow.length} spaces have`} room right now</strong> <span className="small">· hold for 20% of 1h rate</span></span>
             <Icon name="chevron" size={16} />
           </button>
         )}

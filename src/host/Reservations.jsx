@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+﻿import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { amountText, renterName, whenText } from '../lib/booking.js';
 import { cx, normalizePlate, taka } from '../lib/format.js';
@@ -32,7 +32,7 @@ function QuoteForm({ b, space, onDone }) {
       </div>
       <label className="fieldset"><span className="label">Monthly price (৳)</span>
         <input className="field" inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value.replace(/\D/g, ''))} data-autofocus />
-        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)}. Total {taka(value * b.months)} for {b.months} months plus a 2% fee. The renter pays 50% first, then 50% at checkout, and has 12 hours to pay after accepting.</span>
+        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)}. Total {taka(value * b.months)} for {b.months} months plus a 2% fee. The renter pays 20% first, then the balance at checkout, and has 12 hours to pay after accepting.</span>
       </label>
       <label className="fieldset"><span className="label">Message to the renter (optional)</span>
         <textarea className="field" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Where their goods will go, access times, equipment…" />
@@ -127,3 +127,4 @@ export default function Reservations({ query }) {
     </div>
   );
 }
+

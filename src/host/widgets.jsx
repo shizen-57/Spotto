@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+﻿import { motion } from 'motion/react';
 import { useState } from 'react';
 import { compactTaka, cx, taka } from '../lib/format.js';
 import { amountText, whenText } from '../lib/booking.js';
@@ -113,8 +113,8 @@ export function BookingSummary({ b, space, renter }) {
         <div className="kv"><dt>Amount</dt><dd>{amountText(b)}</dd></div>
         {b.kind !== 'hourly' && b.total != null && (
           <>
-            <div className="kv"><dt>First 50% paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
-            <div className="kv"><dt>{b.finalPaid ? 'Final 50% paid' : 'Remaining 50%'}</dt><dd>{taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))}</dd></div>
+            <div className="kv"><dt>First 20% paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
+            <div className="kv"><dt>{b.finalPaid ? 'Final bill paid' : 'Remaining balance'}</dt><dd>{taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))}</dd></div>
           </>
         )}
       </dl>
@@ -126,7 +126,7 @@ export function BookingSummary({ b, space, renter }) {
       )}
       {b.kind === 'monthly' && b.status === 'active' && (
         <div className="action-card">
-          <p className="small muted" style={{ margin: 0 }}>When the renter leaves, confirm checkout. The final 50% becomes due in their app.</p>
+          <p className="small muted" style={{ margin: 0 }}>When the renter leaves, confirm checkout. The final bill becomes due in their app.</p>
           <button className="btn signal block" onClick={() => { actions.endTermBook(b.ref); toast('Service ended · final 50% due', { icon: 'check' }); }}>Confirm checkout</button>
         </div>
       )}
@@ -136,3 +136,5 @@ export function BookingSummary({ b, space, renter }) {
     </div>
   );
 }
+
+

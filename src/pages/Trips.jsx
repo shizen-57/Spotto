@@ -1,4 +1,4 @@
-import { motion } from 'motion/react';
+﻿import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { HOLD_MINUTES } from '../lib/data.js';
 import { amountText, bucket, whenText } from '../lib/booking.js';
@@ -39,13 +39,13 @@ export function BookingStrip({ b, space }) {
   if (b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status)) {
     hint = `Arrive ${hhmm(b.arrivalFrom ?? 480)} · show your QR at the gate within 12 h.`;
   }
-  if (b.kind === 'request' && b.status === 'quoted') hint = 'The host sent a price. Accept and pay the first 50%.';
-  if (b.kind === 'request' && b.status === 'accepted') hint = 'Quote accepted. Pay the first 50% within 12 h.';
-  if (b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid) hint = 'Service ended. The final 50% is due.';
+  if (b.kind === 'request' && b.status === 'quoted') hint = 'The host sent a price. Accept and pay the first 20%.';
+  if (b.kind === 'request' && b.status === 'accepted') hint = 'Quote accepted. Pay the first 20% within 12 h.';
+  if (b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid) hint = 'Service ended. The final bill is due.';
   const cta = b.kind === 'request' && b.status === 'quoted' ? 'Accept quote'
-    : b.kind === 'request' && b.status === 'accepted' ? 'Pay 50%'
+    : b.kind === 'request' && b.status === 'accepted' ? 'Pay 20%'
       : b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status) ? 'Show QR'
-        : b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid ? 'Pay 50%'
+        : b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid ? 'Pay 20%'
           : 'Open';
   return (
     <a href={`#/trips/${b.ref}`} className={cx('strip', `strip-${b.status}`)}>
@@ -121,3 +121,7 @@ export default function Trips() {
     </div>
   );
 }
+
+
+
+
