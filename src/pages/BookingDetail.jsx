@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { HOLD_MINUTES, HOSTS, hourlyAdvance, LONG_HOLD_HOURS, TERM_PAYMENT_SPLIT } from '../lib/data.js';
 import { whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
@@ -235,12 +235,12 @@ export default function BookingDetail({ params }) {
     ['Request sent', b.createdAt, true],
     ['Price received', b.quotedAt, ['quoted', 'accepted'].includes(b.status)],
     ['Quote accepted', b.acceptedAt, b.status === 'accepted'],
-    ['First 50% paid', b.paidAt, !!b.paidAt],
+    ['First 20% paid', b.paidAt, !!b.paidAt],
   ] : [
-    ['Booked · first 50% paid', b.paidAt ?? b.createdAt, true],
+    ['Booked A� first 20% paid', b.paidAt ?? b.createdAt, true],
     ['Checked in', b.checkInAt, !!b.checkInAt],
     ['Service ended', b.endedAt, !!b.endedAt],
-    ['Final 50% paid', b.finalPaidAt, !!b.finalPaid],
+    ['Final bill paid', b.finalPaidAt, !!b.finalPaid],
   ];
   if (b.status === 'cancelled') steps.push(['Cancelled', b.cancelledAt, true, true]);
   if (b.status === 'expired') steps.push([b.payDeadline ? 'Released · payment window closed' : 'Released · no check-in', b.expiredAt, true, true]);
@@ -306,8 +306,8 @@ export default function BookingDetail({ params }) {
                 <div className="kv"><dt>Subtotal</dt><dd>{taka(b.subtotal)}</dd></div>
                 <div className="kv"><dt>Service fee</dt><dd>{taka(b.fee)}</dd></div>
                 <div className="kv"><dt>Total · {b.pay}</dt><dd>{taka(b.total)}</dd></div>
-                <div className="kv"><dt>First 50% paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
-                <div className="kv"><dt>{b.finalPaid ? 'Final 50% paid' : 'Remaining 50%'}</dt><dd>{taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))}</dd></div>
+                <div className="kv"><dt>First 20% paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
+                <div className="kv"><dt>{b.finalPaid ? 'Final bill paid' : 'Balance at checkout'}</dt><dd>{taka(b.finalPaid ? (b.finalDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))}</dd></div>
               </dl>
             </div>
           )}
@@ -325,10 +325,12 @@ export default function BookingDetail({ params }) {
       {b.kind === 'hourly' && b.status === 'active' && <EndSession open={ending} onClose={() => setEnding(false)} b={b} space={sp} />}
       {b.kind === 'monthly' && settling && <TermCheckout open={!!settling} onClose={() => setSettling(null)} b={b} space={sp} mode={settling} />}
       <Confirm open={confirm === 'cancel'} onClose={() => setConfirm(null)} title={b.kind === 'request' ? 'Withdraw this request?' : 'Cancel this booking?'} confirmLabel={b.kind === 'request' ? 'Withdraw' : 'Cancel booking'}
-        body={b.kind === 'hourly' ? `You’re cancelling before ${hhmm(b.from)}, so the ${taka(b.advance)} advance is refunded.` : b.kind === 'request' ? (b.status === 'accepted' ? 'You haven’t paid yet, so no charge is made. The host will release the slot.' : 'The host won’t send you a price.') : `The first 50% (${taka(b.advance)}) is refunded to ${b.pay}.`}
+        body={b.kind === 'hourly' ? `You’re cancelling before ${hhmm(b.from)}, so the ${taka(b.advance)} advance is refunded.` : b.kind === 'request' ? (b.status === 'accepted' ? 'You haven’t paid yet, so no charge is made. The host will release the slot.' : 'The host won’t send you a price.') : `The first 20% (${taka(b.advance)}) is refunded to ${b.pay}.`}
         onConfirm={() => { actions.cancelBooking(b.ref); toast('Cancelled', { icon: 'refresh' }); }} />
       <Confirm open={confirm === 'decline'} onClose={() => setConfirm(null)} title="Decline this quote?" confirmLabel="Decline quote"
         body="The host is told you’re not going ahead. You can send a new request later." onConfirm={() => { actions.cancelBooking(b.ref); toast('Quote declined', { icon: 'close' }); }} />
     </div>
   );
 }
+
+

@@ -80,7 +80,7 @@ function HourlyBooker({ space }) {
         </> : <p className="closed-note">No free arrival times on {dayName(day) === 'Today' ? 'today' : dayName(day)}.</p>}
       </div>
       <div className="hold-rules">
-        <p><Icon name="check" size={15} stroke={2.2} /><span>Pay <strong>{taka(adv)}</strong> now (50% of {taka(space.rate)}/h) to lock this slot.</span></p>
+        <p><Icon name="check" size={15} stroke={2.2} /><span>Pay <strong>{taka(adv)}</strong> now (20% of {taka(space.rate)}/h) to lock this slot.</span></p>
         <p><Icon name="clock" size={15} stroke={2.2} /><span>Report within <strong>{HOLD_MINUTES} min</strong> ({slot != null ? hhmm(slot * SLOT + HOLD_MINUTES) : 'from booking start'}). If you fail to report within 30 min, the slot is freed and the {taka(adv)} advance is kept in the app.</span></p>
         <p><Icon name="coins" size={15} stroke={2.2} /><span>On checkout, pay {taka(space.rate)}/h for time used (30-min steps), minus the {taka(adv)} advance.</span></p>
       </div>
@@ -158,15 +158,15 @@ function MonthlyBooker({ space }) {
         </p>
       )}
       <dl className="booker-sum">
-        <div className="kv"><dt>{single ? '' : `${num(qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (qty > 1 ? 's' : '')} · `}{count} {term}{count > 1 ? 's' : ''}</dt><dd>{taka(q.subtotal)}</dd></div>
+        <div className="kv"><dt>{single ? '' : `${num(qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (qty > 1 ? 's' : '')} A� `}{count} {term}{count > 1 ? 's' : ''}</dt><dd>{taka(q.subtotal)}</dd></div>
         <div className="kv"><dt>Service fee (2%)</dt><dd>{taka(q.fee)}</dd></div>
         <div className="kv"><dt>Total contract</dt><dd>{taka(q.total)}</dd></div>
-        <div className="booker-total"><span>First 50% due now</span><strong>{taka(q.advance)}</strong></div>
-        <div className="kv"><dt className="tiny muted">Remaining 50% at checkout</dt><dd className="tiny muted">{taka(q.balanceDue)}</dd></div>
+        <div className="booker-total"><span>20% advance due now</span><strong>{taka(q.advance)}</strong></div>
+        <div className="kv"><dt className="tiny muted">Balance at checkout</dt><dd className="tiny muted">{taka(q.balanceDue)}</dd></div>
       </dl>
       <div className="hold-rules">
-        <p><Icon name="clock" size={15} stroke={2.2} /><span>Pay the <strong>first 50% now</strong> and the rest when the service ends.</span></p>
-        <p><Icon name="scan" size={15} stroke={2.2} /><span>Scan your QR at check-in. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of {chosenArrival != null ? hhmm(chosenArrival) : 'your arrival time'}, or the slot is freed and the first payment is kept.</span></p>
+        <p><Icon name="clock" size={15} stroke={2.2} /><span>Pay the <strong>20% advance now</strong>. The final bill is prorated for the time you actually use and settled at checkout.</span></p>
+        <p><Icon name="scan" size={15} stroke={2.2} /><span>Scan your QR at check-in. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of {chosenArrival != null ? hhmm(chosenArrival) : 'your arrival time'}, or the slot is freed and the advance is kept.</span></p>
       </div>
       <button className="btn signal lg block" disabled={conflict || chosenArrival == null}
         onClick={() => navigate(`/book/${space.id}?qty=${qty}&term=${term}&count=${count}&start=${start}&from=${chosenArrival}`)}>
@@ -195,7 +195,7 @@ function RequestBooker({ space }) {
   };
   return (
     <form className="stack" onSubmit={submit}>
-      <p className="request-note"><Icon name="info" size={16} /><span>The layout of this {space.type.toLowerCase()} varies, so tell the host what you need to store. They reply with a monthly price. If you accept, a 12-hour window opens to pay the first 50%.</span></p>
+      <p className="request-note"><Icon name="info" size={16} /><span>The layout of this {space.type.toLowerCase()} varies, so tell the host what you need to store. They reply with a monthly price. If you accept, a 12-hour window opens to pay the first 20%.</span></p>
       <label className="fieldset"><span className="label">What will you store?</span>
         <select className="field" value={form.goods} onChange={(e) => set({ goods: e.target.value })}>{GOODS.map((g) => <option key={g}>{g}</option>)}</select>
       </label>
