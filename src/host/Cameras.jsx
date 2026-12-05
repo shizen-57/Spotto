@@ -14,6 +14,16 @@ import './host.css';
 import './cameras.css';
 
 const MODE_LABEL = { synthetic: 'Demo traffic', webcam: 'Webcam', stream: 'HLS stream', upload: 'Uploaded image' };
+
+// Round 1 boundary: the rulebook reserves camera integration and model work for the
+// 11–20 Dec build window. The shipped prototype runs simulated traffic only. The real
+// source code stays in the tree for that window, but is not offered or activated here.
+const REAL_SOURCES = false;
+const modeOf = (cam) => (REAL_SOURCES ? cam.mode : 'synthetic');
+const SOURCES = [
+  ['synthetic', 'Demo traffic'],
+  ...(REAL_SOURCES ? [['webcam', 'This device’s webcam'], ['stream', 'HLS or MP4 stream'], ['upload', 'Uploaded image']] : []),
+];
 const FILTERS = [
   ['all', 'All'],
   ['car', 'Cars'],
@@ -183,7 +193,7 @@ export default function Cameras() {
       <header className="page-head">
         <div>
           <h1 className="h1">AI and cameras</h1>
-          <p className="muted">Your gate cameras read every number plate on their own. Booked vehicles are checked in when they arrive and billed when they leave. Unclear plates and vehicles without a booking are listed for you.</p>
+          <p className="muted">Your gate cameras read every number plate on their own. Booked vehicles are checked in when they arrive and billed when they leave. Unclear plates and vehicles without a booking are listed for you. This Round 1 build shows simulated demo traffic only.</p>
         </div>
         <button className="btn signal" onClick={() => setAdding((a) => !a)}><Icon name="plus" />Link camera</button>
       </header>
@@ -219,11 +229,9 @@ export default function Cameras() {
             </label>
             <label className="fieldset"><span className="label">Video source</span>
               <select className="field" value={newCam.mode} onChange={(e) => setNewCam({ ...newCam, mode: e.target.value })}>
-                <option value="synthetic">Demo traffic</option>
-                <option value="webcam">This device’s webcam</option>
-                <option value="stream">HLS or MP4 stream</option>
-                <option value="upload">Uploaded image</option>
+                {SOURCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
+              {!REAL_SOURCES && <span className="field-hint">Round 1 uses simulated gate traffic. Live camera sources open in the 11–20 Dec build window.</span>}
             </label>
           </div>
           <div className="row">
@@ -258,12 +266,12 @@ export default function Cameras() {
           return (
             <article key={c.id} className={cx('cam-tile', focusId === c.id && 'on')}>
               <button type="button" className="cam-tile-stage" onClick={() => setFocusId(focusId === c.id ? null : c.id)} aria-label={`${c.name}: open camera settings`}>
-                {c.mode === 'synthetic' ? <CameraFeed camera={c} /> : <div className="cam-empty"><Icon name="camera" />{MODE_LABEL[c.mode]} · tap to open</div>}
+                {modeOf(c) === 'synthetic' ? <CameraFeed camera={c} /> : <div className="cam-empty"><Icon name="camera" />{MODE_LABEL[modeOf(c)]} · tap to open</div>}
               </button>
               <div className="cam-tile-foot">
                 <div className="grow">
                   <strong className="small">{c.name}</strong>
-                  <span className="tiny muted">{ROLE_LABEL[c.role ?? 'entry']} · {spaceById(st, c.spaceId)?.name} · {MODE_LABEL[c.mode] ?? c.mode}</span>
+                  <span className="tiny muted">{ROLE_LABEL[c.role ?? 'entry']} · {spaceById(st, c.spaceId)?.name} · {MODE_LABEL[modeOf(c)] ?? modeOf(c)}</span>
                 </div>
                 {last && (
                   <button type="button" className="cam-last" onClick={() => setOpenPlate(last.plate)} title="Last plate read">
@@ -287,14 +295,14 @@ export default function Cameras() {
             </div>
             <div className="row wrap" style={{ gap: 6 }}>
               <div className="cam-sources" role="group" aria-label="Video source">
-                {['synthetic', 'webcam', 'stream', 'upload'].map((m) => (
-                  <button key={m} className="chip" aria-pressed={focus.mode === m} onClick={() => actions.updateCamera(focus.id, { mode: m })}>{MODE_LABEL[m]}</button>
+                {SOURCES.map(([m, label]) => (
+                  <button key={m} className="chip" aria-pressed={modeOf(focus) === m} onClick={() => actions.updateCamera(focus.id, { mode: m })}>{label}</button>
                 ))}
               </div>
               <button className="btn sm ghost" onClick={() => { actions.removeCamera(focus.id); setFocusId(null); toast('Camera removed', { icon: 'trash' }); }}><Icon name="trash" size={15} />Remove</button>
             </div>
           </div>
-          {focus.mode === 'synthetic'
+          {modeOf(focus) === 'synthetic'
             ? <div className="cam-stage"><CameraFeed camera={focus} /></div>
             : <RealCamera key={focus.id + focus.mode} cam={focus} />}
         </section>
