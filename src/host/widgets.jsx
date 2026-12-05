@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { compactTaka, cx, taka } from '../lib/format.js';
 import { amountText, whenText } from '../lib/booking.js';
 import { HOLD_MINUTES } from '../lib/data.js';
-import { useNow } from '../lib/store.js';
+import { actions, useNow } from '../lib/store.js';
 import { hhmm, nowMinutes } from '../lib/time.js';
 import { Plate, Status } from '../ui/bits.jsx';
+import { toast } from '../ui/overlay.jsx';
 
 /* ---------- earnings chart ---------- */
 
@@ -110,7 +111,28 @@ export function BookingSummary({ b, space, renter }) {
         {b.kind === 'request' && <div className="kv"><dt>Storing</dt><dd>{b.goods} · {b.size}</dd></div>}
         {b.plate && <div className="kv"><dt>Vehicle</dt><dd><Plate plate={b.plate} size="sm" /></dd></div>}
         <div className="kv"><dt>Amount</dt><dd>{amountText(b)}</dd></div>
+        {b.kind !== 'hourly' && b.total != null && (
+          <>
+            <div className="kv"><dt>First 50% paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
+            <div className="kv"><dt>{b.finalPaid ? 'Final 50% paid' : 'Remaining 50%'}</dt><dd>{taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))}</dd></div>
+          </>
+        )}
       </dl>
+      {b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status) && (
+        <div className="action-card">
+          <p className="small muted" style={{ margin: 0 }}>Use the QR scanner at the gate, or check the renter in manually.</p>
+          <button className="btn signal block" onClick={() => { actions.checkIn(b.ref); toast('Renter checked in · service started', { icon: 'scan' }); }}>Check in renter</button>
+        </div>
+      )}
+      {b.kind === 'monthly' && b.status === 'active' && (
+        <div className="action-card">
+          <p className="small muted" style={{ margin: 0 }}>When the renter leaves, confirm checkout. The final 50% becomes due in their app.</p>
+          <button className="btn signal block" onClick={() => { actions.endTermBook(b.ref); toast('Service ended · final 50% due', { icon: 'check' }); }}>Confirm checkout</button>
+        </div>
+      )}
+      {b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid && (
+        <p className="small muted" style={{ margin: 0 }}>Awaiting the renter’s final 50% payment.</p>
+      )}
     </div>
   );
 }

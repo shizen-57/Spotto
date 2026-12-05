@@ -7,7 +7,7 @@ import { downloadIcs } from '../lib/ics.js';
 import { navigate } from '../lib/router.js';
 import { needsVehicle, unitOf } from '../lib/space.js';
 import { actions, arrivalStates, bookingByRef, remainingTermCapacity, spaceById, termQuote, useApp } from '../lib/store.js';
-import { addDays, dayKey, fullDate, hhmm, shortDate, SLOT } from '../lib/time.js';
+import { addDays, clockTime, dayKey, fullDate, hhmm, shortDate, SLOT } from '../lib/time.js';
 import { Empty, Plate } from '../ui/bits.jsx';
 import { SpacePhoto } from '../ui/Photo.jsx';
 import { GatePass } from '../ui/GatePass.jsx';
@@ -74,7 +74,7 @@ export default function Checkout({ params, query }) {
 
   const draft = useMemo(() => (mode === 'hourly'
     ? { date: query.date ?? dayKey(), from: Number(query.from ?? 600) }
-    : { qty: Number(query.qty ?? 1), term: query.term ?? 'month', count: Number(query.count ?? query.months ?? 1), start: query.start ?? dayKey() }), [mode, query]);
+    : { qty: Number(query.qty ?? 1), term: query.term ?? 'month', count: Number(query.count ?? query.months ?? 1), start: query.start ?? dayKey(), arrivalFrom: Number(query.from ?? 480) }), [mode, query]);
 
   if (!space) return <NotFound />;
   if (done) {
@@ -83,10 +83,10 @@ export default function Checkout({ params, query }) {
       <div className="page page-narrow confirm">
         <div className="confirm-head">
           <motion.span className="confirm-check" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 16 }}><Icon name="check" size={26} stroke={2.6} /></motion.span>
-          <h1 className="h1">{mode === 'hourly' ? 'Your spot is held' : 'Booking confirmed'}</h1>
+          <h1 className="h1">{mode === 'hourly' ? 'Your spot is held' : 'Your booking is held'}</h1>
           <p className="lede">{mode === 'hourly'
             ? `Arrive by ${hhmm(b.from + HOLD_MINUTES)} on ${fullDate(b.date)} and tap “I’ve arrived”. After that the spot is released.`
-            : `Move in from ${fullDate(b.start)}. Your pass and receipt are under Bookings.`}</p>
+            : `Arrive ${hhmm(b.arrivalFrom ?? 480)} on ${fullDate(b.start)}. Show your QR at the gate to check in, and pay the final 50% at checkout.`}</p>
         </div>
         <GatePass booking={b} space={space} />
         <div className="confirm-actions">
@@ -97,7 +97,7 @@ export default function Checkout({ params, query }) {
     );
   }
 
-  if (query.ref && quoted?.status !== 'quoted') {
+  if (query.ref && !['quoted', 'accepted'].includes(quoted?.status)) {
     return (
       <div className="page page-narrow">
         <Empty icon="ticket" title="Nothing to pay here" body="This quote was already paid, declined or doesn’t exist."
@@ -117,8 +117,15 @@ export default function Checkout({ params, query }) {
   } else if (mode === 'quote') {
     const sub = quoted.quote.monthly * quoted.months;
     const fee = Math.round(sub * 0.02);
-    payNow = sub + fee;
-    lines = [[`${taka(quoted.quote.monthly)} × ${quoted.months} mo`, taka(sub)], ['Service fee (2%)', taka(fee)]];
+    const total = sub + fee;
+    payNow = Math.ceil(total * 0.5);
+    lines = [
+      [`${taka(quoted.quote.monthly)} × ${quoted.months} mo`, taka(sub)],
+      ['Service fee (2%)', taka(fee)],
+      ['Total contract', taka(total)],
+      ['First 50% due now', taka(payNow)],
+      ['Remaining 50% at checkout', taka(total - payNow)],
+    ];
   } else {
     const q = termQuote(space, draft.qty, draft.term, draft.count);
     payNow = q.advance;
@@ -126,8 +133,8 @@ export default function Checkout({ params, query }) {
       [`${space.capacity > 1 ? `${num(draft.qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (draft.qty > 1 ? 's' : '')} · ` : ''}${draft.count} ${draft.term}${draft.count > 1 ? 's' : ''}`, taka(q.subtotal)],
       ['Service fee (2%)', taka(q.fee)],
       ['Total contract', taka(q.total)],
-      ['Balance due on arrival', taka(q.balanceDue)],
-      ['12h advance due now to lock slot', taka(q.advance)],
+      ['First 50% due now', taka(q.advance)],
+      ['Remaining 50% at checkout', taka(q.balanceDue)],
     ];
   }
   const methods = Object.keys(METHODS).filter((m) => m !== 'Invoice' || mode !== 'hourly');
@@ -252,9 +259,10 @@ export default function Checkout({ params, query }) {
                 <li>Report within <strong>{HOLD_MINUTES} minutes</strong> (by {hhmm(draft.from + HOLD_MINUTES)}). If you fail to report within 30 min, the slot is freed and the {taka(hourlyAdvance(space))} advance is kept in the app.</li>
                 <li>On exit, pay {taka(space.rate)}/h in 30-minute steps, minus your {taka(hourlyAdvance(space))} advance.</li>
               </> : <>
-                <li>Pre-book this slot with <strong>12 hours of payment ({taka(payNow)})</strong>.</li>
-                <li>Arrive and check in within <strong>{LONG_HOLD_HOURS} hours</strong> of slot start time (08:00 on {shortDate(mode === 'quote' ? quoted.start : draft.start)}).</li>
-                <li>If you fail to arrive within 12 hours, the slot is released for other renters and the advance is kept in the app.</li>
+                <li>Pay the <strong>first 50% ({taka(payNow)})</strong> now and the <strong>remaining 50%</strong> when the service ends.</li>
+                <li>Show your QR at the gate to check in. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of {hhmm(mode === 'quote' ? (quoted.arrivalFrom ?? 480) : draft.arrivalFrom)} on {shortDate(mode === 'quote' ? quoted.start : draft.start)}.</li>
+                {mode === 'quote' && quoted.payDeadline && <li>Your 12-hour pre-payment window closes at <strong>{clockTime(quoted.payDeadline)}</strong>.</li>}
+                <li>If you miss the arrival window, the slot is released and the first payment is kept in the app.</li>
               </>}
             </ul>
             <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to these terms and the host’s rules.</span></label>
@@ -273,13 +281,13 @@ export default function Checkout({ params, query }) {
                 <div className="kv"><dt>Held until</dt><dd>{hhmm(draft.from + HOLD_MINUTES)}</dd></div>
                 <div className="kv"><dt>Rate</dt><dd>{taka(space.rate)}/h, paid on exit</dd></div>
               </> : <>
-                <div className="kv"><dt>From</dt><dd>{shortDate(mode === 'quote' ? quoted.start : draft.start)}</dd></div>
+                <div className="kv"><dt>From</dt><dd>{shortDate(mode === 'quote' ? quoted.start : draft.start)} · arrive {hhmm(mode === 'quote' ? (quoted.arrivalFrom ?? 480) : draft.arrivalFrom)}</dd></div>
                 <div className="kv"><dt>Until</dt><dd>{shortDate(addDays(mode === 'quote' ? quoted.start : draft.start, termDays(mode === 'quote' ? 'month' : draft.term, mode === 'quote' ? quoted.months : draft.count)))}</dd></div>
               </>}
               <div className="co-lines">{lines.map(([k, v]) => <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</div>
             </dl>
             <div className="booker-total"><span>Pay now</span><strong>{taka(payNow)}</strong></div>
-            <button className="btn signal lg block" disabled={stage >= 0}>Pay {taka(payNow)} {method === 'Invoice' ? 'by invoice' : method === 'Card' ? 'by card' : `with ${method}`}</button>
+            <button className="btn signal lg block" disabled={stage >= 0}>Pay {taka(payNow)} now {method === 'Invoice' ? 'by invoice' : method === 'Card' ? 'by card' : `with ${method}`}</button>
             <p className="tiny muted center"><Icon name="shield" size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> Prototype: no money moves and no details leave this browser.</p>
           </div>
         </aside>

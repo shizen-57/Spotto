@@ -3,7 +3,7 @@ import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS } from '../lib/data.js';
 import { cx, num, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
 import { capacityLabel, distanceKm, hostOf, isRequestOnly, pinLabel, priceParts, qtyBounds, unitOf } from '../lib/space.js';
-import { actions, arrivalStates, freeNow, remainingTermCapacity, spaceById, termQuote, useApp } from '../lib/store.js';
+import { actions, arrivalStates, freeNow, remainingTermCapacity, spaceById, termArrivalSlots, termQuote, useApp } from '../lib/store.js';
 import { addDays, dayKey, dayName, hhmm, shortDate, SLOT } from '../lib/time.js';
 import { SpaceMap } from '../map/SpaceMap.jsx';
 import { Segmented, Stepper } from '../ui/bits.jsx';
@@ -91,7 +91,7 @@ function HourlyBooker({ space }) {
   );
 }
 
-const TERM_COUNTS = { day: [1, 2, 3, 5, 7], week: [1, 2, 3, 4], month: [1, 3, 6, 12] };
+const TERM_COUNTS = { week: [1, 2, 3, 4], month: [1, 3, 6, 12] };
 
 function MonthlyBooker({ space }) {
   const st = useApp();
@@ -102,9 +102,13 @@ function MonthlyBooker({ space }) {
   const [term, setTerm] = useState('month');
   const [count, setCount] = useState(1);
   const [start, setStart] = useState(addDays(dayKey(), 1));
+  const [arrival, setArrival] = useState(null);
   const q = termQuote(space, qty, term, count);
   const rem = remainingTermCapacity(st, space, start, term, count);
   const conflict = qty > rem;
+  const arrivalOptions = useMemo(() => termArrivalSlots(start), [start, st]);
+  const firstOpen = arrivalOptions.find((o) => o.state === 'open')?.minutes ?? null;
+  const chosenArrival = arrivalOptions.some((o) => o.minutes === arrival && o.state === 'open') ? arrival : firstOpen;
 
   const switchTerm = (next) => {
     setTerm(next);
@@ -122,17 +126,28 @@ function MonthlyBooker({ space }) {
       <div className="fieldset">
         <span className="label">Rental plan</span>
         <Segmented size="sm" value={term} onChange={switchTerm} label="Rental plan"
-          options={[{ value: 'day', label: 'Daily' }, { value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }]} />
+          options={[{ value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }]} />
       </div>
       <div className="fieldset">
         <span className="label">Duration</span>
         <Segmented value={count} onChange={setCount} label="Duration"
-          options={TERM_COUNTS[term].map((n) => ({ value: n, label: `${n} ${term === 'day' ? 'd' : term === 'week' ? 'wk' : 'mo'}` }))} />
+          options={TERM_COUNTS[term].map((n) => ({ value: n, label: `${n} ${term === 'week' ? 'wk' : 'mo'}` }))} />
       </div>
       <label className="fieldset">
         <span className="label">Start date</span>
         <input type="date" className="field" value={start} min={dayKey()} onChange={(e) => e.target.value && setStart(e.target.value)} />
       </label>
+      <div className="fieldset">
+        <span className="label">Arrival time on {shortDate(start)}</span>
+        <div className="slot-grid">
+          {arrivalOptions.map((o) => (
+            <button key={o.minutes} type="button" className={cx('time-chip', chosenArrival === o.minutes && 'on')}
+              disabled={o.state !== 'open'} onClick={() => setArrival(o.minutes)} aria-pressed={chosenArrival === o.minutes}>
+              {hhmm(o.minutes)}
+            </button>
+          ))}
+        </div>
+      </div>
       {conflict ? (
         <p className="field-error" style={{ marginBottom: 8 }}>
           {rem === 0 ? 'Already booked for these dates. Choose another start date.' : `Only ${num(rem)} ${unit} available for these dates.`}
@@ -146,14 +161,16 @@ function MonthlyBooker({ space }) {
         <div className="kv"><dt>{single ? '' : `${num(qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (qty > 1 ? 's' : '')} · `}{count} {term}{count > 1 ? 's' : ''}</dt><dd>{taka(q.subtotal)}</dd></div>
         <div className="kv"><dt>Service fee (2%)</dt><dd>{taka(q.fee)}</dd></div>
         <div className="kv"><dt>Total contract</dt><dd>{taka(q.total)}</dd></div>
-        <div className="booker-total"><span>12h advance due now</span><strong>{taka(q.advance)}</strong></div>
-        <div className="kv"><dt className="tiny muted">Balance on arrival</dt><dd className="tiny muted">{taka(q.balanceDue)}</dd></div>
+        <div className="booker-total"><span>First 50% due now</span><strong>{taka(q.advance)}</strong></div>
+        <div className="kv"><dt className="tiny muted">Remaining 50% at checkout</dt><dd className="tiny muted">{taka(q.balanceDue)}</dd></div>
       </dl>
       <div className="hold-rules">
-        <p><Icon name="clock" size={15} stroke={2.2} /><span>Pre-book with <strong>12h payment ({taka(q.advance)})</strong>. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of start time (08:00), or the slot is freed and the advance is kept in the app.</span></p>
+        <p><Icon name="clock" size={15} stroke={2.2} /><span>Pay the <strong>first 50% now</strong> and the rest when the service ends.</span></p>
+        <p><Icon name="scan" size={15} stroke={2.2} /><span>Scan your QR at check-in. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of {chosenArrival != null ? hhmm(chosenArrival) : 'your arrival time'}, or the slot is freed and the first payment is kept.</span></p>
       </div>
-      <button className="btn signal lg block" disabled={conflict} onClick={() => navigate(`/book/${space.id}?qty=${qty}&term=${term}&count=${count}&start=${start}`)}>
-        {conflict ? 'Slot unavailable for dates' : `Pre-book for ${taka(q.advance)} (12h advance)`}
+      <button className="btn signal lg block" disabled={conflict || chosenArrival == null}
+        onClick={() => navigate(`/book/${space.id}?qty=${qty}&term=${term}&count=${count}&start=${start}&from=${chosenArrival}`)}>
+        {conflict ? 'Slot unavailable for dates' : chosenArrival == null ? 'Choose an arrival time' : `Continue · pay ${taka(q.advance)} now`}
       </button>
     </>
   );
@@ -162,19 +179,23 @@ function MonthlyBooker({ space }) {
 const GOODS = ['Palletised goods', 'Machinery or equipment', 'Raw materials', 'Finished goods', 'Vehicles or trailers', 'Other'];
 
 function RequestBooker({ space }) {
-  const [form, setForm] = useState({ start: addDays(dayKey(), 7), months: 3, goods: GOODS[0], size: '', note: '' });
+  const [form, setForm] = useState({ start: addDays(dayKey(), 7), arrivalFrom: 10 * 60, months: 3, goods: GOODS[0], size: '', note: '' });
   const set = (p) => setForm((f) => ({ ...f, ...p }));
   const valid = form.size.trim().length >= 3;
+  const arrivalOptions = useMemo(() => termArrivalSlots(form.start), [form.start]);
+  const chosenArrival = arrivalOptions.some((o) => o.minutes === form.arrivalFrom && o.state === 'open')
+    ? form.arrivalFrom
+    : arrivalOptions.find((o) => o.state === 'open')?.minutes ?? null;
   const submit = (e) => {
     e.preventDefault();
     if (!valid) return;
-    const b = actions.requestSpace(space, { ...form, size: form.size.trim(), note: form.note.trim() });
+    const b = actions.requestSpace(space, { ...form, arrivalFrom: chosenArrival ?? form.arrivalFrom, size: form.size.trim(), note: form.note.trim() });
     toast('Request sent. You’ll get a price from the host.', { icon: 'arrowUpRight' });
     navigate(`/trips/${b.ref}`);
   };
   return (
     <form className="stack" onSubmit={submit}>
-      <p className="request-note"><Icon name="info" size={16} /><span>The layout of this {space.type.toLowerCase()} varies, so tell the host what you need to store. They reply with a monthly price. You pay only if you accept it.</span></p>
+      <p className="request-note"><Icon name="info" size={16} /><span>The layout of this {space.type.toLowerCase()} varies, so tell the host what you need to store. They reply with a monthly price. If you accept, a 12-hour window opens to pay the first 50%.</span></p>
       <label className="fieldset"><span className="label">What will you store?</span>
         <select className="field" value={form.goods} onChange={(e) => set({ goods: e.target.value })}>{GOODS.map((g) => <option key={g}>{g}</option>)}</select>
       </label>
@@ -186,6 +207,17 @@ function RequestBooker({ space }) {
         <label className="fieldset"><span className="label">For</span>
           <select className="field" value={form.months} onChange={(e) => set({ months: Number(e.target.value) })}>{[1, 2, 3, 6, 12].map((m) => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''}</option>)}</select>
         </label>
+      </div>
+      <div className="fieldset">
+        <span className="label">Arrival time on {shortDate(form.start)}</span>
+        <div className="slot-grid">
+          {arrivalOptions.map((o) => (
+            <button key={o.minutes} type="button" className={cx('time-chip', chosenArrival === o.minutes && 'on')}
+              disabled={o.state !== 'open'} onClick={() => set({ arrivalFrom: o.minutes })} aria-pressed={chosenArrival === o.minutes}>
+              {hhmm(o.minutes)}
+            </button>
+          ))}
+        </div>
       </div>
       <label className="fieldset"><span className="label">Anything else? (optional)</span><textarea className="field" rows={3} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder="Access times, forklift needs, cover…" /></label>
       <button className="btn signal lg block" disabled={!valid}>Send request</button>

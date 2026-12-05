@@ -15,7 +15,7 @@ export function Gallery({ space }) {
       <div className="gallery-main" tabIndex={0} aria-label={`Photo ${i + 1} of ${photos.length}. Use the arrow keys to browse.`}
         onKeyDown={(e) => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); }}>
         <AnimatePresence initial={false} mode="popLayout">
-          <motion.img key={p.src} src={p.src} alt={`${space.type} photo ${i + 1}`} className="gallery-img"
+          <motion.img key={p.src} src={p.src} alt={`${space.type} photo ${i + 1}`} className={cx('gallery-img', !p.uploaded && 'photo-ill')}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} draggable="false" />
         </AnimatePresence>
         {photos.length > 1 && <>
@@ -28,7 +28,7 @@ export function Gallery({ space }) {
         <div className="gallery-thumbs" role="tablist" aria-label="Photos">
           {photos.map((x, k) => (
             <button key={x.src} role="tab" aria-selected={k === i} className={cx('gallery-thumb', k === i && 'on')} onClick={() => setI(k)} aria-label={`Photo ${k + 1}`}>
-              <img src={x.thumb} alt="" loading="lazy" />
+              <img src={x.thumb} alt="" loading="lazy" className={cx(!x.uploaded && 'photo-ill')} />
             </button>
           ))}
         </div>

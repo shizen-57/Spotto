@@ -5,7 +5,7 @@ import { amountText, bucket, whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
 import { holdEndsAt, liveBill, spaceById, useApp, useNow } from '../lib/store.js';
-import { durationLabel } from '../lib/time.js';
+import { durationLabel, hhmm } from '../lib/time.js';
 import { Empty, Status } from '../ui/bits.jsx';
 import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -32,11 +32,21 @@ export function LiveMeter({ b, space, compact }) {
 export function BookingStrip({ b, space }) {
   const now = useNow(15000);
   let hint = null;
-  if (b.status === 'held') {
+  if (b.kind === 'hourly' && b.status === 'held') {
     const mins = Math.round((holdEndsAt(b) - now) / 60000);
-    hint = mins > HOLD_MINUTES ? `Check in when you arrive. Released if you’re not there by the hold time.` : `Check in within ${durationLabel(Math.max(0, mins))} or the spot is released.`;
+    hint = mins > HOLD_MINUTES ? 'Check in when you arrive. Released if you’re not there by the hold time.' : `Check in within ${durationLabel(Math.max(0, mins))} or the spot is released.`;
   }
-  if (b.status === 'quoted') hint = 'The host sent a price. Pay to confirm.';
+  if (b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status)) {
+    hint = `Arrive ${hhmm(b.arrivalFrom ?? 480)} · show your QR at the gate within 12 h.`;
+  }
+  if (b.kind === 'request' && b.status === 'quoted') hint = 'The host sent a price. Accept and pay the first 50%.';
+  if (b.kind === 'request' && b.status === 'accepted') hint = 'Quote accepted. Pay the first 50% within 12 h.';
+  if (b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid) hint = 'Service ended. The final 50% is due.';
+  const cta = b.kind === 'request' && b.status === 'quoted' ? 'Accept quote'
+    : b.kind === 'request' && b.status === 'accepted' ? 'Pay 50%'
+      : b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status) ? 'Show QR'
+        : b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid ? 'Pay 50%'
+          : 'Open';
   return (
     <a href={`#/trips/${b.ref}`} className={cx('strip', `strip-${b.status}`)}>
       <div className="strip-art"><SpacePhoto space={space} /></div>
@@ -46,7 +56,7 @@ export function BookingStrip({ b, space }) {
         <span className="small muted">{whenText(b)}</span>
         {hint && <span className="small strip-hint">{hint}</span>}
       </div>
-      {b.status === 'active' ? <LiveMeter b={b} space={space} compact /> : <span className="strip-cta">{b.status === 'quoted' ? 'Review quote' : 'Open'}<Icon name="chevron" size={16} /></span>}
+      {b.status === 'active' && b.kind === 'hourly' ? <LiveMeter b={b} space={space} compact /> : <span className="strip-cta">{cta}<Icon name="chevron" size={16} /></span>}
     </a>
   );
 }
@@ -59,7 +69,7 @@ export default function Trips() {
     const g = { upcoming: [], past: [], closed: [] };
     for (const b of mine) g[bucket(b)].push(b);
     const key = (b) => b.date ?? b.start;
-    const order = { active: 0, quoted: 1, held: 2, requested: 3, confirmed: 4 };
+    const order = { active: 0, quoted: 1, accepted: 2, held: 3, requested: 4, confirmed: 5, completed: 6 };
     g.upcoming.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || key(a).localeCompare(key(b)));
     g.past.sort((a, b) => key(b).localeCompare(key(a)));
     g.closed.sort((a, b) => (b.cancelledAt ?? b.expiredAt ?? b.createdAt) - (a.cancelledAt ?? a.expiredAt ?? a.createdAt));
@@ -91,7 +101,9 @@ export default function Trips() {
         <div className="stack" style={{ marginTop: 16 }}>
           {groups[tab].map((b) => {
             const sp = spaceById(st, b.spaceId);
-            if (tab === 'upcoming' && ['active', 'held', 'quoted'].includes(b.status)) return <BookingStrip key={b.ref} b={b} space={sp} />;
+            const needsAttention = ['active', 'held', 'quoted', 'accepted', 'confirmed'].includes(b.status)
+              || (b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid);
+            if (tab === 'upcoming' && needsAttention) return <BookingStrip key={b.ref} b={b} space={sp} />;
             return (
               <a key={b.ref} href={`#/trips/${b.ref}`} className={cx('strip', tab === 'closed' && 'strip-closed')}>
                 <div className="strip-art"><SpacePhoto space={sp} /></div>

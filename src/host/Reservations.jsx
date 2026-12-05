@@ -11,6 +11,7 @@ import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { Sheet, toast } from '../ui/overlay.jsx';
 import { BookingSummary } from './widgets.jsx';
+import { ScanGate } from './ScanGate.jsx';
 import './host.css';
 import './listings.css';
 import '../pages/booking.css';
@@ -31,7 +32,7 @@ function QuoteForm({ b, space, onDone }) {
       </div>
       <label className="fieldset"><span className="label">Monthly price (৳)</span>
         <input className="field" inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value.replace(/\D/g, ''))} data-autofocus />
-        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)}. Renter pays {taka(value * b.months)} for {b.months} months plus a 2% fee.</span>
+        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)}. Total {taka(value * b.months)} for {b.months} months plus a 2% fee. The renter pays 50% first, then 50% at checkout, and has 12 hours to pay after accepting.</span>
       </label>
       <label className="fieldset"><span className="label">Message to the renter (optional)</span>
         <textarea className="field" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Where their goods will go, access times, equipment…" />
@@ -49,6 +50,7 @@ export default function Reservations({ query }) {
   const filter = FILTERS.some(([id]) => id === query.tab) ? query.tab : 'today';
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
+  const [scanOpen, setScanOpen] = useState(false);
   const today = dayKey();
   const mine = new Set(st.spaces.filter((s) => s.host === 'you').map((s) => s.id));
   const all = st.bookings.filter((b) => mine.has(b.spaceId));
@@ -57,7 +59,7 @@ export default function Reservations({ query }) {
     const g = { today: [], requests: [], upcoming: [], past: [], closed: [] };
     for (const b of all) {
       if (['cancelled', 'expired', 'declined'].includes(b.status)) g.closed.push(b);
-      else if (b.kind === 'request' && (b.status === 'requested' || b.status === 'quoted')) g.requests.push(b);
+      else if (b.kind === 'request' && ['requested', 'quoted', 'accepted'].includes(b.status)) g.requests.push(b);
       else if (b.kind === 'hourly' && b.date === today) g.today.push(b);
       else if (b.status === 'completed' || (b.date ?? b.start) < today) g.past.push(b);
       else g.upcoming.push(b);
@@ -80,9 +82,12 @@ export default function Reservations({ query }) {
     <div className="page">
       <header className="page-head">
         <div><h1 className="h1">Reservations</h1><p className="muted">{all.length} across your listings</p></div>
-        <label className="searchbox" style={{ height: 40, width: 280 }}>
-          <Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Reference, renter or plate" aria-label="Filter reservations" />
-        </label>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn ghost" onClick={() => setScanOpen(true)}><Icon name="scan" />Scan QR</button>
+          <label className="searchbox" style={{ height: 40, width: 280 }}>
+            <Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Reference, renter or plate" aria-label="Filter reservations" />
+          </label>
+        </div>
       </header>
       <div className="tabs-row" role="tablist">
         {FILTERS.map(([id, label]) => (
@@ -118,6 +123,7 @@ export default function Reservations({ query }) {
           ? <QuoteForm b={openB} space={openSpace} onDone={() => setOpen(null)} />
           : <BookingSummary b={openB} space={openSpace} renter={renterName(openB, st)} />)}
       </Sheet>
+      <ScanGate open={scanOpen} onClose={() => setScanOpen(false)} />
     </div>
   );
 }

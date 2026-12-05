@@ -40,6 +40,18 @@ export default function ListingWizard() {
   ];
   const go = (n) => { setDir(n > step ? 1 : -1); setStep(n); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
+  const writeWithAi = () => {
+    const type = d.type ?? 'space';
+    const unit = CATEGORIES[type].unit;
+    const amenities = d.amenities.slice(0, 3).join(', ').toLowerCase();
+    const detail = d.detail ? ` ${d.detail}.` : '';
+    const capacity = d.capacity ? `${d.capacity} ${unit}` : 'flexible capacity';
+    set({
+      desc: `${d.name.trim() || `${d.area} ${type.toLowerCase()}`} is a ${type.toLowerCase()} in ${d.area} with ${capacity}.${detail} Suited to ${type === 'Parking' ? 'cars, vans and small fleets' : type === 'Truck Yard' ? 'rigid trucks and trailers' : 'storage, dispatch and seasonal overflow'}${amenities ? `, with ${amenities}` : ''}. Clear access and straightforward check-in make it easy to move in.`,
+    });
+    toast('AI draft added · edit it before publishing', { icon: 'sparkle' });
+  };
+
   const preview = {
     id: 999, type: d.type ?? 'Warehouse', name: d.name || 'Your space', area: d.area, ll: d.ll ?? AREAS[0][1], rate: Number(d.rate) || 0, per: d.per,
     capacity: Number(d.capacity) || 1, desc: d.desc, specs: [], amenities: d.amenities, host: 'you', rating: null, reviews: 0, status: 'live', photos: d.photos,
@@ -106,7 +118,7 @@ export default function ListingWizard() {
                   <div className="type-grid">
                     {CATEGORY_NAMES.map((t) => (
                       <button key={t} className={cx('type-tile', d.type === t && 'on')} onClick={() => { set({ type: t, per: t === 'Parking' || t === 'Loading Bay' ? 'hour' : 'month' }); setTimeout(() => go(1), 260); }}>
-                        <span className="type-art"><img className="photo" src={categoryCover(t)} alt="" loading="lazy" /></span>
+                        <span className="type-art"><img className="photo photo-ill" src={categoryCover(t)} alt="" loading="lazy" /></span>
                         <span className="type-meta"><strong>{t}</strong><span className="small muted">{CATEGORIES[t].blurb}</span></span>
                         <span className="type-code mono">{CATEGORIES[t].code}</span>
                       </button>
@@ -123,7 +135,14 @@ export default function ListingWizard() {
                     <label className="fieldset"><span className="label">Capacity ({CATEGORIES[d.type].unit}{CATEGORIES[d.type].unit === 'sq ft' ? '' : 's'})</span><input className="field mono" inputMode="numeric" value={d.capacity} onChange={(e) => set({ capacity: e.target.value.replace(/\D/g, '') })} placeholder={CATEGORIES[d.type].unit === 'sq ft' ? '2500' : '4'} /></label>
                     <label className="fieldset"><span className="label">{DETAIL_FIELDS[d.type][0]}</span><input className="field" value={d.detail} onChange={(e) => set({ detail: e.target.value })} placeholder={DETAIL_FIELDS[d.type][1]} /></label>
                   </div>
-                  <label className="fieldset"><span className="label">Description · {d.desc.trim().length}/20 min</span><textarea className="field" value={d.desc} onChange={(e) => set({ desc: e.target.value })} placeholder="Access hours, what fits, how trucks get in…" maxLength={400} /></label>
+                  <div className="fieldset">
+                    <div className="row between" style={{ marginBottom: 6 }}>
+                      <label className="label" htmlFor="listing-desc">Description · {d.desc.trim().length}/20 min</label>
+                      <button type="button" className="btn sm ghost" onClick={writeWithAi}><Icon name="sparkle" size={14} />Write with AI</button>
+                    </div>
+                    <textarea id="listing-desc" className="field" value={d.desc} onChange={(e) => set({ desc: e.target.value })} placeholder="Access hours, what fits, how trucks get in…" maxLength={400} />
+                    <span className="field-hint">Mock AI drafts in your browser. Edit the wording before publishing.</span>
+                  </div>
                   <div className="fieldset"><span className="label">Amenities</span>
                     <div className="row wrap" style={{ gap: 6 }}>
                       {AMENITIES.map((a) => <button type="button" key={a} className="chip" aria-pressed={d.amenities.includes(a)} onClick={() => set({ amenities: d.amenities.includes(a) ? d.amenities.filter((x) => x !== a) : [...d.amenities, a] })}>{d.amenities.includes(a) && <Icon name="check" size={13} stroke={2.4} />}{a}</button>)}
@@ -177,8 +196,8 @@ export default function ListingWizard() {
                     <p className="request-note"><Icon name="info" size={16} /><span>Renters describe what they need to store and you reply with a monthly price. The rate below is shown as a starting price.</span></p>
                   ) : (
                   <div className="fieldset"><span className="label">How do renters book?</span>
-                    <Segmented value={d.per} onChange={(per) => set({ per, rate: '' })} label="Term" options={[{ value: 'hour', label: 'By the hour', icon: 'clock' }, { value: 'month', label: 'Daily / Weekly / Monthly', icon: 'calendar' }]} />
-                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay 50% of 1h rate to hold for 30 min, then pay for time used on exit.' : 'Renters can book daily, weekly, or monthly with a 12h advance payment (12h arrival window).'}</span>
+                    <Segmented value={d.per} onChange={(per) => set({ per, rate: '' })} label="Term" options={[{ value: 'hour', label: 'By the hour', icon: 'clock' }, { value: 'month', label: 'Weekly / Monthly', icon: 'calendar' }]} />
+                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay 50% of 1h rate to hold for 30 min, then pay for time used on exit.' : 'Renters book weekly or monthly. They pay 50% up front, 50% at checkout, and get a 12-hour arrival window with QR check-in.'}</span>
                   </div>
                   )}
                   <label className="fieldset rate-field"><span className="label">Rate · per {CATEGORIES[d.type].unit} · {d.per === 'hour' ? 'hour' : 'month'}</span>
@@ -208,7 +227,7 @@ export default function ListingWizard() {
                   <dl className="review">
                     {[['Type', d.type], ['Name', d.name], ['Capacity', `${d.capacity} ${CATEGORIES[d.type].unit}`], ['Location', d.area], ['Rate', `${taka(Number(d.rate))} per ${CATEGORIES[d.type].unit} · ${d.per === 'hour' ? 'hour' : 'month'}`],
                       ...(d.per === 'hour' ? [['Hours', `${String(d.opens).padStart(2, '0')}:00–${String(d.closes).padStart(2, '0')}:00 daily for 14 days`]] : []),
-                      ['Photos', `${d.photos.length} uploaded`], ['Booking', request ? 'On request: you reply with a price' : d.per === 'hour' ? '৳50 hold, pay per use on exit' : 'Monthly, paid up front'], ['Amenities', d.amenities.join(', ') || '—']].map(([k, v]) => (
+                      ['Photos', `${d.photos.length} uploaded`], ['Booking', request ? 'On request: you reply with a price' : d.per === 'hour' ? '৳50 hold, pay per use on exit' : 'Weekly or monthly · 50% now, 50% at checkout'], ['Amenities', d.amenities.join(', ') || '—']].map(([k, v]) => (
                       <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>
                     ))}
                   </dl>

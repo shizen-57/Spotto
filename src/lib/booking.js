@@ -26,9 +26,16 @@ export function whenText(b) {
   }
   const days = termDays(b.term ?? 'month', b.count ?? b.months ?? 1);
   const until = shortDate(addDays(b.start, days));
-  if (b.kind === 'request') return `From ${shortDate(b.start)} · ${b.months} mo · ${b.goods}`;
-  if (b.status === 'held') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)} · ${LONG_HOLD_HOURS}h arrival window`;
-  return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}`;
+  const arrive = b.arrivalFrom != null ? ` · arrive ${hhmm(b.arrivalFrom)}` : '';
+  if (b.kind === 'request') {
+    if (b.status === 'quoted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · quote ready`;
+    if (b.status === 'accepted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · pay first 50% within 12 h`;
+    return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · ${b.goods}`;
+  }
+  if (b.status === 'held' || b.status === 'confirmed') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive} · ${LONG_HOLD_HOURS} h arrival window`;
+  if (b.status === 'active') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive} · service active`;
+  if (b.status === 'completed') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive}`;
+  return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive}`;
 }
 
 export function amountText(b) {
@@ -42,9 +49,13 @@ export function amountText(b) {
   if (b.kind === 'request') {
     if (b.status === 'requested') return 'Awaiting quote';
     if (b.status === 'quoted') return `${taka(b.quote.monthly)}/mo quoted`;
+    if (b.status === 'accepted') return `${taka(b.quote.monthly)}/mo · first 50% due`;
     if (b.status === 'declined') return '—';
+    if (b.status === 'expired') return 'Window closed';
   }
-  if (b.status === 'held') return `${taka(b.advance)} (12h adv)`;
+  if (b.status === 'held' || b.status === 'confirmed') return `${taka(b.advance)} · first 50% paid`;
+  if (b.status === 'active') return `${taka(b.advance)} · first 50% paid`;
+  if (b.status === 'completed' && !b.finalPaid) return `${taka(b.finalDue ?? b.balanceDue ?? 0)} final 50% due`;
   if (b.status === 'expired') return `${taka(b.advance)} kept`;
   return taka(b.total ?? 0);
 }
@@ -52,6 +63,7 @@ export function amountText(b) {
 /** Bucket for the renter's Bookings tabs. */
 export function bucket(b) {
   if (['cancelled', 'expired', 'declined'].includes(b.status)) return 'closed';
+  if (b.status === 'completed' && !b.finalPaid && b.kind !== 'hourly') return 'upcoming';
   if (b.status === 'completed') return 'past';
   return 'upcoming';
 }

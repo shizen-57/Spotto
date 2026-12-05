@@ -18,14 +18,27 @@ npm run dev
 The app has two workspaces that share one browser-local demo: **renting** (the home page) and **hosting** (**List your space** or the profile menu). Open tabs stay in sync.
 
 - **Home** has search, categories, your current bookings, a map of nearby spaces and the spaces you can use by the hour right now.
-- **Explore** lists spaces beside an OpenStreetMap map. Pins and cards highlight each other, the map frames the results as you filter, and **locate** centres on your position.
-- **Hourly spaces (parking, loading docks).** Pick a day and an arrival time, then pay a **৳50 advance** to hold a spot. The hold lasts 30 minutes past the arrival time. Tap **I’ve arrived** to start the meter. **End session and pay** bills the time used in 30-minute steps and deducts the advance. If nobody checks in within 30 minutes, the hold expires automatically and the spot frees up. Cancelling before the arrival time refunds the advance.
-- **Monthly spaces** (warehouses, cold storage, fulfilment hubs, shops, truck yards, loading-bay contracts) book a quantity and a term, paid up front. Parking is always hourly.
-- **Open and container storage** don’t ask renters to pick units, because each yard’s layout differs. Renters describe their goods and roughly how much space they need. The host replies with a monthly price under **Reservations → Requests**, and the renter accepts and pays or declines.
-- **Payment** asks for a vehicle only for parking, docks and yards. It validates bKash and Nagad numbers and card details (test card 4242 4242 4242 4242), and offers company invoices for monthly terms. No money moves.
-- **Listings show photos.** Each space has a photo gallery. **List a space** requires one to five photos, resized in the browser, with the first as the cover.
-- **Hosting** has today’s arrivals board, earnings, listings with pause, repricing and opening hours, a five-step **List a space** form with a map pin, and reservations including storage requests.
+- **Explore** lists spaces beside an OpenStreetMap map. Pins and cards highlight each other, the map frames the results as you filter, and **locate** centres on your position. Listings paginate at **5 per page**, every category stays visible, and the bottom-right switch changes the layout between **List**, **Split** and **Map**. The default split view gives more room to the listing column and less to the map.
+- **Hourly spaces (parking, loading docks).** Pick a day and an arrival time, then pay a **৳50 advance** to hold a spot. The hold lasts 30 minutes past the arrival time. Tap **I’ve arrived** or show your QR pass at the gate to start the meter. **End session and pay** bills the time used in 30-minute steps and deducts the advance. If nobody checks in within 30 minutes, the hold expires automatically and the spot frees up. Cancelling before the arrival time refunds the advance.
+- **Weekly and monthly spaces** (warehouses, cold storage, fulfilment hubs, shops, truck yards, loading-bay contracts) use **Weekly** or **Monthly** terms only. Choose a start date and a 30-minute arrival slot between 08:00 and 20:00, then pay the **first 50%** to hold the booking. The remaining 50% is due at checkout when the service ends. Parking stays hourly.
+- **Open and container storage** don’t ask renters to pick units, because each yard’s layout differs. Renters describe their goods and roughly how much space they need. The host replies with a monthly price under **Reservations → Requests**. Accepting the quote opens a **12-hour pre-payment window**; the renter pays the first 50% in that window, and the remaining 50% at checkout.
+- **QR check-in and checkout.** Every confirmed booking has a QR pass under **Bookings**. Renters show it to the host, who scans or pastes the reference in **Reservations → Scan QR**. The host can check a renter in, end an hourly session and collect the balance, or confirm a weekly/monthly checkout. Renters can also check themselves in and out from the booking page.
+- **Payment** asks for a vehicle only for parking, docks and yards. It validates bKash and Nagad numbers and card details (test card 4242 4242 4242 4242), and offers company invoices for terms. No money moves.
+- **Listings show opaque 3D illustrations.** Category artwork is shown with a solid background and scaled down so it stays legible. **List a space** can add one to five custom photos, resized in the browser, with the first as the cover. The description step also has a **Write with AI** mock draft.
+- **Hosting** has today’s arrivals board, earnings, listings with pause, repricing and opening hours, a five-step **List a space** form with a map pin, reservations including storage requests, and the QR gate scanner.
 - Press <kbd>Ctrl</kbd> <kbd>K</kbd> to search spaces, bookings and pages. **Profile menu → Reset demo data** restores the samples.
+
+## AI features in this prototype (mock)
+
+These features are deliberately frontend-only mocks. They use sample data and browser state; no image, payment or booking data leaves the browser. They are labelled as mock in the interface.
+
+- **CCTV-linked idle-space radar.** Linked cameras report a bay as occupied or vacant. The assistant turns sustained idle capacity into a host notification with an estimated monthly upside, plus **Notify me** and **List space** actions.
+- **Demand forecast and price suggestion.** The Cameras page shows a seven-day demand chart and an 8% price suggestion for the selected listing. **Apply suggestion** updates the demo rate.
+- **AI listing writer.** The listing wizard drafts a description from the type, area, capacity, detail and amenities. The host edits it before publishing.
+- **CCTV gate vision and ANPR.** The existing sample gate feed analyses occupancy, runs client-side Tesseract OCR on a plate crop, matches the candidate against active bookings, and keeps manual review for unclear or mismatched plates.
+- **QR gate assistant.** The host scanner looks up a renter's reference, shows the booking, and offers the correct check-in or checkout action.
+
+The rulebook implementation window opens on **11 December 2026 at noon**, so these remain simulations in the Round 1 prototype rather than live AI or backend integrations.
 
 ## Track 2.5 and SDG Target 9.4
 
@@ -60,7 +73,9 @@ A proposed production stack is the existing web UI with a lightweight server API
 
 ## Photo credits
 
-Category photos come from Wikimedia Commons. They are resized and cropped but otherwise unedited. Listings show them as sample photos of similar spaces until a host uploads their own. Each photo's credit also appears under it in the app.
+The current interface uses **AI-generated 3D category illustrations**. They are shown on an opaque background and scaled down for legibility. Hosts can upload their own listing photos, which are resized in the browser and displayed with their credit.
+
+The table below records the earlier Wikimedia Commons photos used by previous builds. They are retired from the current sample listings, but the attribution is kept for the repository history.
 
 | Category | File | Author | License | Source |
 | --- | --- | --- | --- | --- |

@@ -1,5 +1,6 @@
-import { HOLD_MINUTES } from '../lib/data.js';
-import { normalizePlate, num } from '../lib/format.js';
+import { HOLD_MINUTES, LONG_HOLD_HOURS } from '../lib/data.js';
+import { termDays, termUnitLabel } from '../lib/booking.js';
+import { normalizePlate, num, taka } from '../lib/format.js';
 import { unitOf } from '../lib/space.js';
 import { addDays, clockTime, dayName, hhmm, shortDate } from '../lib/time.js';
 import { Plate, QR } from './bits.jsx';
@@ -9,9 +10,10 @@ const STAMP = {
   held: ['Held', 'amber'],
   active: ['In use', 'go'],
   confirmed: ['Valid', 'go'],
-  completed: ['Used', 'done'],
+  completed: ['Completed', 'done'],
   cancelled: ['Void', 'stop'],
   expired: ['Expired', 'stop'],
+  accepted: ['Quote accepted', 'amber'],
 };
 
 function rows(b, space) {
@@ -23,18 +25,29 @@ function rows(b, space) {
     return [date, ['Arrive', hhmm(b.from)], ['Held until', hhmm(b.from + HOLD_MINUTES)], billing];
   }
   const unit = unitOf(space);
-  const what = b.kind === 'request' ? b.size : unit === 'sq ft' ? `${num(b.qty)} sq ft` : `${b.qty} ${unit}${b.qty > 1 ? 's' : ''}`;
-  return [
-    ['From', shortDate(b.start)],
-    ['Until', shortDate(addDays(b.start, b.months * 30))],
+  const count = b.count ?? b.months ?? 1;
+  const what = b.size ?? (unit === 'sq ft' ? `${num(b.qty)} sq ft` : `${b.qty} ${unit}${b.qty > 1 ? 's' : ''}`);
+  const arrive = b.arrivalFrom != null ? hhmm(b.arrivalFrom) : null;
+  const rowsOut = [
+    ['From', `${shortDate(b.start)}${arrive ? ` · ${arrive}` : ''}`],
+    ['Until', shortDate(addDays(b.start, termDays(b.term ?? 'month', count)))],
     ['Reserved', what],
-    ['Term', `${b.months} month${b.months > 1 ? 's' : ''}`],
+    ['Term', termUnitLabel(b.term ?? 'month', count)],
   ];
+  if (arrive && ['held', 'confirmed', 'active'].includes(b.status)) rowsOut.push(['Arrival window', `${LONG_HOLD_HOURS} h from ${arrive}`]);
+  if (b.advance) rowsOut.push(['First 50% paid', taka(b.advance)]);
+  if (b.status === 'completed') rowsOut.push([b.finalPaid ? 'Final 50% paid' : 'Final 50% due', taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))]);
+  return rowsOut;
 }
 
 /** The pass a renter shows at the entrance. The QR encodes the reference for the host to look up. */
 export function GatePass({ booking: b, space }) {
   const [stamp, tone] = STAMP[b.status] ?? STAMP.confirmed;
+  const instruction = b.status === 'active'
+    ? (b.kind === 'hourly' ? 'Show this when you exit' : 'Show this to check out')
+    : b.status === 'completed'
+      ? (b.finalPaid || b.kind === 'hourly' ? 'Booking complete' : 'Pay the final 50% in Bookings')
+      : b.kind === 'hourly' ? 'Show this when you arrive' : 'Show this to check in';
   return (
     <div className="pass">
       <div className="pass-main">
@@ -54,7 +67,7 @@ export function GatePass({ booking: b, space }) {
       <div className="pass-stub">
         <QR value={`SPOTTO|${b.ref}${b.plate ? `|${normalizePlate(b.plate)}` : ''}`} size={116} />
         <div className="center"><span className="label">Reference</span><div className="pass-ref mono">{b.ref}</div></div>
-        <p className="tiny center">Show this at the entrance</p>
+        <p className="tiny center">{instruction}</p>
       </div>
     </div>
   );

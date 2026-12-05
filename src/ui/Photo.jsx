@@ -19,5 +19,5 @@ export function categoryCover(type) {
 /** Cover 3D icon/photo filling its (positioned) container. */
 export function SpacePhoto({ space, large, className }) {
   const p = photosFor(space)[0];
-  return <img className={cx('photo', className)} src={large ? p.src : p.thumb} alt="" loading="lazy" decoding="async" draggable="false" />;
+  return <img className={cx('photo', !p.uploaded && 'photo-ill', className)} src={large ? p.src : p.thumb} alt="" loading="lazy" decoding="async" draggable="false" />;
 }

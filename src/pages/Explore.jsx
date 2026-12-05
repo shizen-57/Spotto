@@ -13,6 +13,7 @@ import { SpaceCard } from '../ui/SpaceCard.jsx';
 import './explore.css';
 
 const SORTS = { recommended: 'Recommended', near: 'Nearest', low: 'Lowest price', rating: 'Top rated' };
+const PAGE_SIZE = 5;
 
 function MapPreview({ space, onClose }) {
   const price = priceParts(space);
@@ -36,8 +37,9 @@ export default function Explore({ query }) {
   const st = useApp();
   const [hovered, setHovered] = useState(null);
   const [selected, setSelected] = useState(null);
-  const [view, setView] = useState('list');
+  const [view, setView] = useState('split');
   const [text, setText] = useState(query.q ?? '');
+  const [page, setPage] = useState(0);
   const listRef = useRef(null);
   const cat = query.cat ?? 'All';
   const mode = query.mode ?? 'any';
@@ -70,12 +72,31 @@ export default function Explore({ query }) {
   }, [st.spaces]);
   const openNow = st.spaces.filter((s) => s.status === 'live' && s.hourly && freeNow(st, s) > 0);
 
+  const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const paged = results.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
+
+  useEffect(() => { setPage(0); setSelected(null); setHovered(null); }, [cat, mode, sort, query.q]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (selected != null) listRef.current?.querySelector(`[data-space="${selected}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [selected]);
 
+  const pickOnMap = (id) => {
+    setSelected(id);
+    const idx = results.findIndex((s) => s.id === id);
+    if (idx >= 0) setPage(Math.floor(idx / PAGE_SIZE));
+  };
+  const showPage = (n) => {
+    setPage(n);
+    setSelected(null);
+    setHovered(null);
+    listRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const selectedSpace = results.find((s) => s.id === selected);
   const fitKey = results.map((s) => s.id).join(',');
+  const rangeFrom = results.length ? safePage * PAGE_SIZE + 1 : 0;
+  const rangeTo = Math.min(results.length, (safePage + 1) * PAGE_SIZE);
 
   return (
     <div className={cx('explore', `view-${view}`)}>
@@ -112,26 +133,39 @@ export default function Explore({ query }) {
           </button>
         )}
 
-        <p className="results-count small muted" aria-live="polite">{results.length} {results.length === 1 ? 'space' : 'spaces'}{cat !== 'All' ? ` in ${cat}` : ''}</p>
+        <p className="results-count small muted" aria-live="polite">
+          {results.length === 0 ? 'No spaces' : `${rangeFrom}–${rangeTo} of ${results.length}`} {results.length === 1 ? 'space' : 'spaces'}{cat !== 'All' ? ` in ${cat}` : ''}
+        </p>
         <div className="results">
-          {results.map((s, i) => <SpaceCard key={s.id} space={s} index={i} active={s.id === hovered || s.id === selected} onHover={setHovered} />)}
+          {paged.map((s, i) => <SpaceCard key={s.id} space={s} index={i} active={s.id === hovered || s.id === selected} onHover={setHovered} />)}
           {results.length === 0 && (
             <Empty icon="search" title="No spaces match" body="Try another category or clear the search."
               action={<button className="btn ghost sm" onClick={() => { setText(''); setQuery({ cat: '', mode: '', q: '' }); }}>Clear filters</button>} />
           )}
         </div>
+        {pageCount > 1 && (
+          <nav className="pager" aria-label="Results pages">
+            <button type="button" className="pager-step" disabled={safePage === 0} onClick={() => showPage(safePage - 1)} aria-label="Previous page"><Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} /></button>
+            {Array.from({ length: pageCount }, (_, i) => (
+              <button type="button" key={i} className={cx('pager-num', i === safePage && 'on')} onClick={() => showPage(i)} aria-current={i === safePage ? 'page' : undefined}>{i + 1}</button>
+            ))}
+            <button type="button" className="pager-step" disabled={safePage === pageCount - 1} onClick={() => showPage(safePage + 1)} aria-label="Next page"><Icon name="chevron" size={15} /></button>
+          </nav>
+        )}
       </aside>
 
       <section className="explore-map" aria-label="Map of results">
-        <SpaceMap spaces={results} selectedId={selected} hoveredId={hovered} onSelect={setSelected} onHover={setHovered}
+        <SpaceMap spaces={results} selectedId={selected} hoveredId={hovered} onSelect={pickOnMap} onHover={setHovered}
           pinLabel={pinLabel} center={HOME_POINT} zoom={13} fitKey={`${fitKey}|${view}`} home={HOME_POINT}>
           <AnimatePresence>{selectedSpace && <MapPreview key={selectedSpace.id} space={selectedSpace} onClose={() => setSelected(null)} />}</AnimatePresence>
         </SpaceMap>
       </section>
 
-      <button className="btn view-toggle" onClick={() => setView(view === 'map' ? 'list' : 'map')}>
-        <Icon name={view === 'map' ? 'list' : 'map'} size={16} />{view === 'map' ? 'List' : 'Map'}
-      </button>
+      <div className="view-switch" role="group" aria-label="Layout">
+        <button type="button" className={cx(view === 'list' && 'on')} onClick={() => setView('list')} aria-pressed={view === 'list'} title="List only"><Icon name="list" size={15} /><span>List</span></button>
+        <button type="button" className={cx(view === 'split' && 'on')} onClick={() => setView('split')} aria-pressed={view === 'split'} title="List and map"><Icon name="grid" size={15} /><span>Split</span></button>
+        <button type="button" className={cx(view === 'map' && 'on')} onClick={() => setView('map')} aria-pressed={view === 'map'} title="Map only"><Icon name="map" size={15} /><span>Map</span></button>
+      </div>
     </div>
   );
 }

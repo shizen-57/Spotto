@@ -1,7 +1,8 @@
 import Hls from 'hls.js';
 import { useEffect, useRef, useState } from 'react';
 import { PLATES } from '../lib/data.js';
-import { cx } from '../lib/format.js';
+import { cx, taka } from '../lib/format.js';
+import { navigate } from '../lib/router.js';
 import { actions, spaceById, useApp } from '../lib/store.js';
 import { analyzeFrameOccupancy, drawSyntheticGateFrame, matchBookingPlate, preprocessPlateCrop, runPlateOCR, toLatinDigits } from '../lib/vision.js';
 import { Plate, Status } from '../ui/bits.jsx';
@@ -130,6 +131,16 @@ export default function Cameras() {
   const events = st.gateEvents ?? [];
   const approvedCount = events.filter((e) => e.outcome === 'approved').length;
   const aiVerifiedCount = events.filter((e) => e.mode === 'ai-verified').length;
+  const idleSpaces = mySpaces
+    .filter((sp) => cameras.some((c) => c.spaceId === sp.id))
+    .map((sp, i) => {
+      const idleHours = [3, 5, 2, 4][i % 4];
+      const potential = sp.per === 'hour' ? Math.round(sp.rate * idleHours * 5) : Math.max(1200, Math.round(sp.rate * 60));
+      return { sp, cam: cameras.find((c) => c.spaceId === sp.id), idleHours, potential };
+    });
+  const demand = [46, 52, 61, 58, 69, 77, 64];
+  const priceSpace = cam ? spaceById(st, cam.spaceId) : mySpaces[0];
+  const suggestedRate = Math.max(1, Math.round((priceSpace?.rate ?? 0) * 1.08));
 
   return (
     <div className="page host">
@@ -183,6 +194,49 @@ export default function Cameras() {
           </div>
         </form>
       )}
+
+      <section className="panel ai-panel">
+        <div className="section-head">
+          <div>
+            <span className="ai-eyebrow"><Icon name="sparkle" size={14} /> Spotto AI · mock</span>
+            <h2 className="h2">Idle space radar</h2>
+            <p className="small muted">CCTV-linked occupancy spotting, demand forecasts and price nudges. Everything here runs in your browser.</p>
+          </div>
+          <span className="tag go"><span className="dot live" /> Watching {cameras.length} cameras</span>
+        </div>
+        <div className="ai-insights">
+          {idleSpaces.length === 0 && <p className="small muted">Link a camera to a listing to let the assistant spot idle capacity.</p>}
+          {idleSpaces.slice(0, 3).map(({ sp, cam: c, idleHours, potential }) => (
+            <article className="ai-insight" key={sp.id}>
+              <span className="ai-badge"><Icon name="bolt" size={12} /> Idle detected</span>
+              <h3>{sp.name}</h3>
+              <p className="small muted">{c?.name ?? 'Linked camera'} has seen <strong>{idleHours} h</strong> of unused capacity. Nearby demand is steady.</p>
+              <div className="ai-insight-foot">
+                <span className="small"><strong>{taka(potential)}</strong> / mo upside</span>
+                <button className="btn sm" onClick={() => { const r = actions.notifyIdleSpace(sp.id, `${idleHours} h idle`); toast(r.already ? 'Already in your alerts' : 'AI alert added to your notifications', { icon: 'sparkle' }); }}>Notify me</button>
+                <button className="btn sm ghost" onClick={() => navigate('/host/new')}>List space</button>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="ai-lower">
+          <div className="ai-forecast">
+            <span className="label">Next 7 days · predicted demand</span>
+            <div className="ai-bars">
+              {demand.map((v, i) => <span key={i} style={{ height: `${v}%` }} className={cx(i === 5 && 'peak')} title={`Day ${i + 1}: ${v}%`} />)}
+            </div>
+            <span className="tiny muted">Peak around day 6 · keep weekend capacity open.</span>
+          </div>
+          <div className="ai-price">
+            <span className="label">Price suggestion</span>
+            <strong className="display">{priceSpace ? taka(suggestedRate) : '—'}<span className="small muted">{priceSpace?.per === 'hour' ? ' / hour' : ' / unit'}</span></strong>
+            <p className="small muted">8% above the current rate for {priceSpace?.name ?? 'this listing'} based on similar bookings.</p>
+            {priceSpace && (
+              <button className="btn signal sm" onClick={() => { actions.updateSpace(priceSpace.id, { rate: suggestedRate }); toast(`Rate updated to ${taka(suggestedRate)}`, { icon: 'chart' }); }}>Apply suggestion</button>
+            )}
+          </div>
+        </div>
+      </section>
 
       <div className="cameras-grid">
         <section className="panel stack">

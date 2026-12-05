@@ -133,6 +133,7 @@ const STATUS = {
   expired: ['Expired · no-show', 'stop'],
   requested: ['Waiting for quote', 'outline'],
   quoted: ['Quote ready', 'signal'],
+  accepted: ['Quote accepted', 'amber'],
   declined: ['Declined', 'stop'],
 };
 

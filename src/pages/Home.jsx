@@ -36,7 +36,7 @@ export default function Home() {
           <div className="home-cats" aria-label="Browse by category">
             {CATEGORY_NAMES.map((c) => (
               <button key={c} className="home-cat" onClick={() => navigate(`/explore?cat=${encodeURIComponent(c)}`)}>
-                <span className="home-cat-art"><img className="photo" src={categoryCover(c)} alt="" loading="lazy" /></span>
+                <span className="home-cat-art"><img className="photo photo-ill" src={categoryCover(c)} alt="" loading="lazy" /></span>
                 <span>{c}</span>
               </button>
             ))}

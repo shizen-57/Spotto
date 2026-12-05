@@ -21,13 +21,16 @@ export default function HostOverview() {
   const [boardId, setBoardId] = useState(hourlySpaces[0]?.id);
   const board = spaceById(st, boardId) ?? hourlySpaces[0];
   const todays = incoming.filter((b) => b.kind === 'hourly' && b.date === today && b.spaceId === board?.id);
-  const requests = incoming.filter((b) => b.kind === 'request' && b.status === 'requested');
+  const requests = incoming.filter((b) => b.kind === 'request' && ['requested', 'accepted'].includes(b.status));
+  const priced = requests.filter((b) => b.status === 'requested').length;
+  const accepted = requests.filter((b) => b.status === 'accepted').length;
+  const aiAlert = st.notifications.find((n) => n.to === 'host' && n.kind === 'ai' && !n.read);
 
   const kpis = useMemo(() => {
     const week = Date.now() - 7 * 86400000;
     const earned = incoming.filter((b) => (b.endedAt ?? b.paidAt ?? b.createdAt) > week && b.total).reduce((s, b) => s + (b.subtotal ?? 0), 0);
     const active = incoming.filter((b) => b.status === 'active').length;
-    const due = incoming.filter((b) => b.status === 'held' && b.date === today).length;
+    const due = incoming.filter((b) => b.status === 'held' && ((b.kind === 'hourly' && b.date === today) || (b.kind === 'monthly' && b.start === today))).length;
     return { earned, active, due };
   }, [incoming, today]);
 
@@ -46,9 +49,17 @@ export default function HostOverview() {
       {requests.length > 0 && (
         <button className="alert-strip" onClick={() => navigate('/host/reservations?tab=requests')}>
           <span className="alert-strip-icon"><Icon name="info" /></span>
-          <span className="grow"><strong>{requests.length === 1 ? '1 storage request needs a price' : `${requests.length} storage requests need a price`}</strong>
+          <span className="grow"><strong>{priced && accepted ? `${priced} need${priced === 1 ? 's' : ''} a price · ${accepted} accepted` : priced ? (priced === 1 ? '1 storage request needs a price' : `${priced} storage requests need a price`) : `${accepted} accepted quote${accepted === 1 ? '' : 's'} waiting for first payment`}</strong>
             <span className="small"> · {renterName(requests[0], st)} wants {spaceById(st, requests[0].spaceId).name}</span></span>
-          <span className="btn sm">Reply</span>
+          <span className="btn sm">{priced ? 'Reply' : 'View'}</span>
+        </button>
+      )}
+
+      {aiAlert && (
+        <button className="alert-strip ai-alert" onClick={() => navigate('/host/cameras')}>
+          <span className="alert-strip-icon"><Icon name="sparkle" /></span>
+          <span className="grow"><strong>AI assistant</strong><span className="small"> · {aiAlert.body}</span></span>
+          <span className="btn sm">Review</span>
         </button>
       )}
 

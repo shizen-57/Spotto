@@ -101,3 +101,34 @@
 .res-strip { width: 100%; text-align: left; }
 .quote-request { padding: 4px 14px; border-radius: 10px; background: var(--paper-2); }
 .quote-request .kv { font-size: 13.5px; }
+
+/* ---------- QR gate scanner ---------- */
+.scan-layout { display: grid; gap: 12px; }
+.scan-stage {
+  position: relative; height: 180px; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #22221c, #0f0f0c 70%);
+  color: #fff; display: grid; place-items: center;
+}
+.scan-code { opacity: .5; }
+.scan-corner { position: absolute; width: 34px; height: 34px; border: 2px solid rgba(255,255,255,.75); border-radius: 4px; }
+.scan-corner.tl { top: 18px; left: 18px; border-right: 0; border-bottom: 0; }
+.scan-corner.tr { top: 18px; right: 18px; border-left: 0; border-bottom: 0; }
+.scan-corner.bl { bottom: 46px; left: 18px; border-right: 0; border-top: 0; }
+.scan-corner.br { bottom: 46px; right: 18px; border-left: 0; border-top: 0; }
+.scan-line { position: absolute; left: 18px; right: 18px; top: 50%; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--signal), transparent); animation: scanline 2.2s ease-in-out infinite; }
+.scan-hint { position: absolute; bottom: 12px; left: 0; right: 0; margin: 0; text-align: center;
+  font-size: 11.5px; color: rgba(255,255,255,.65); display: flex; align-items: center; justify-content: center; gap: 6px; }
+@keyframes scanline { 0%, 100% { transform: translateY(-42px); opacity: .5; } 50% { transform: translateY(42px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scan-line { animation: none; } }
+.scan-form { display: flex; gap: 8px; }
+.scan-form .field { flex: 1; }
+.scan-waiting { display: grid; gap: 6px; }
+.scan-pick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.scan-pick:hover { border-color: var(--ink-3); }
+.scan-pick .small { display: block; }
+.scan-found { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--paper-2); }
+.scan-renter { display: flex; align-items: center; gap: 10px; }
+.scan-renter .small { display: block; }
+.ai-alert { background: color-mix(in srgb, var(--signal) 20%, var(--card)); }
