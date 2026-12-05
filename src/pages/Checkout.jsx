@@ -60,8 +60,9 @@ const STAGES = { bKash: ['Sending request to bKash', 'Waiting for approval', 'Co
 
 export default function Checkout({ params, query }) {
   const st = useApp();
-  const space = spaceById(st, params.id);
-  const quoted = query.ref ? bookingByRef(st, query.ref) : null;
+  const ref = params.ref ?? query.ref;
+  const quoted = ref ? bookingByRef(st, ref) : null;
+  const space = spaceById(st, params.id ?? quoted?.spaceId);
   const mode = quoted ? 'quote' : space?.per === 'hour' ? 'hourly' : 'monthly';
   const [plate, setPlate] = useState(st.profile.vehicles[0] ?? '');
   const [adding, setAdding] = useState(st.profile.vehicles.length === 0);
