@@ -28,6 +28,7 @@ const ROUTES = [
   ['/explore', Explore],
   ['/space/:id', SpaceDetail],
   ['/book/:id', Checkout],
+  ['/checkout/quote/:ref', Checkout],
   ['/trips', Trips],
   ['/trips/:ref', BookingDetail],
   ['/saved', Saved],
@@ -66,7 +67,7 @@ function resolve(path) {
 
 function isTabActive(tab, path) {
   if (tab === '/' || tab === '/host') return path === tab;
-  if (tab === '/explore') return path === '/explore' || path.startsWith('/space') || path.startsWith('/book');
+  if (tab === '/explore') return path === '/explore' || path.startsWith('/space') || path.startsWith('/book') || path.startsWith('/checkout');
   return path === tab || path.startsWith(tab + '/');
 }
 

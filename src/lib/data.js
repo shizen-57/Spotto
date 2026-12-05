@@ -10,16 +10,16 @@ export const BILL_STEP = 30; // hourly use is billed per started 30 minutes
 /** Term services (weekly / monthly) use a simple 08:00–20:00 arrival window. */
 export const TERM_ARRIVAL_OPENS = 8 * 60;
 export const TERM_ARRIVAL_CLOSES = 20 * 60;
-export const TERM_PAYMENT_SPLIT = 0.5; // first half at booking, second half at checkout
+export const TERM_PAYMENT_SPLIT = 0.2; // 20% advance at booking, balance on checkout
 
 /** Hourly advance is 50% (half) of the space's hourly rate. */
 export function hourlyAdvance(space) {
   return Math.max(10, Math.round((space?.rate ?? 40) * 0.5));
 }
 
-/** Seed helper: roughly half of one month of the listed rate. */
+/** Seed helper: 20% advance on one month of the listed rate. */
 export function termAdvance(space, qty = 1) {
-  return Math.max(50, Math.round((space.rate * qty) / 2));
+  return Math.max(50, Math.round(space.rate * qty * TERM_PAYMENT_SPLIT));
 }
 
 export const CATEGORIES = {
@@ -146,8 +146,8 @@ function monthly(o) {
     kind: 'monthly', term: 'month', count: o.months ?? 1, qty: 1, months: 1,
     arrivalFrom: 9 * 60, pay: 'bKash', createdAt: Date.now() - 86400000 * 2,
     ...o, fee: fee(subtotal), total,
-    advance: o.advance ?? Math.ceil(total * 0.5),
-    balanceDue: o.balanceDue ?? total - (o.advance ?? Math.ceil(total * 0.5)),
+    advance: o.advance ?? Math.ceil(total * TERM_PAYMENT_SPLIT),
+    balanceDue: o.balanceDue ?? total - (o.advance ?? Math.ceil(total * TERM_PAYMENT_SPLIT)),
   };
 }
 
@@ -192,7 +192,7 @@ export function seedState() {
   ];
 
   return {
-    version: 9,
+    version: 10,
     spaces: SEED_SPACES,
     bookings,
     availability,

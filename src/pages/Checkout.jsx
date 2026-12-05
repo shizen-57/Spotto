@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
-import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS } from '../lib/data.js';
+import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS, TERM_PAYMENT_SPLIT } from '../lib/data.js';
 import { termDays } from '../lib/booking.js';
 import { cx, num, taka } from '../lib/format.js';
 import { downloadIcs } from '../lib/ics.js';
@@ -86,7 +86,7 @@ export default function Checkout({ params, query }) {
           <h1 className="h1">{mode === 'hourly' ? 'Your spot is held' : 'Your booking is held'}</h1>
           <p className="lede">{mode === 'hourly'
             ? `Arrive by ${hhmm(b.from + HOLD_MINUTES)} on ${fullDate(b.date)} and tap “I’ve arrived”. After that the spot is released.`
-            : `Arrive ${hhmm(b.arrivalFrom ?? 480)} on ${fullDate(b.start)}. Show your QR at the gate to check in, and pay the final 50% at checkout.`}</p>
+            : `Arrive ${hhmm(b.arrivalFrom ?? 480)} on ${fullDate(b.start)}. Show your QR at the gate to check in, and settle the final bill at checkout.`}</p>
         </div>
         <GatePass booking={b} space={space} />
         <div className="confirm-actions">
@@ -97,7 +97,7 @@ export default function Checkout({ params, query }) {
     );
   }
 
-  if (query.ref && !['quoted', 'accepted'].includes(quoted?.status)) {
+  if (ref && !['quoted', 'accepted'].includes(quoted?.status)) {
     return (
       <div className="page page-narrow">
         <Empty icon="ticket" title="Nothing to pay here" body="This quote was already paid, declined or doesn’t exist."
@@ -118,13 +118,13 @@ export default function Checkout({ params, query }) {
     const sub = quoted.quote.monthly * quoted.months;
     const fee = Math.round(sub * 0.02);
     const total = sub + fee;
-    payNow = Math.ceil(total * 0.5);
+    payNow = Math.ceil(total * TERM_PAYMENT_SPLIT);
     lines = [
       [`${taka(quoted.quote.monthly)} × ${quoted.months} mo`, taka(sub)],
       ['Service fee (2%)', taka(fee)],
       ['Total contract', taka(total)],
-      ['First 50% due now', taka(payNow)],
-      ['Remaining 50% at checkout', taka(total - payNow)],
+      ['20% advance due now', taka(payNow)],
+      ['Balance at checkout', taka(total - payNow)],
     ];
   } else {
     const q = termQuote(space, draft.qty, draft.term, draft.count);
@@ -133,8 +133,8 @@ export default function Checkout({ params, query }) {
       [`${space.capacity > 1 ? `${num(draft.qty)} ${unit === 'sq ft' ? 'sq ft' : unit + (draft.qty > 1 ? 's' : '')} · ` : ''}${draft.count} ${draft.term}${draft.count > 1 ? 's' : ''}`, taka(q.subtotal)],
       ['Service fee (2%)', taka(q.fee)],
       ['Total contract', taka(q.total)],
-      ['First 50% due now', taka(q.advance)],
-      ['Remaining 50% at checkout', taka(q.balanceDue)],
+      ['20% advance due now', taka(q.advance)],
+      ['Balance at checkout', taka(q.balanceDue)],
     ];
   }
   const methods = Object.keys(METHODS).filter((m) => m !== 'Invoice' || mode !== 'hourly');
@@ -259,10 +259,10 @@ export default function Checkout({ params, query }) {
                 <li>Report within <strong>{HOLD_MINUTES} minutes</strong> (by {hhmm(draft.from + HOLD_MINUTES)}). If you fail to report within 30 min, the slot is freed and the {taka(hourlyAdvance(space))} advance is kept in the app.</li>
                 <li>On exit, pay {taka(space.rate)}/h in 30-minute steps, minus your {taka(hourlyAdvance(space))} advance.</li>
               </> : <>
-                <li>Pay the <strong>first 50% ({taka(payNow)})</strong> now and the <strong>remaining 50%</strong> when the service ends.</li>
+                <li>Pay the <strong>20% advance ({taka(payNow)})</strong> now. The final bill is prorated for the time you actually use and settled at checkout.</li>
                 <li>Show your QR at the gate to check in. Arrive within <strong>{LONG_HOLD_HOURS} hours</strong> of {hhmm(mode === 'quote' ? (quoted.arrivalFrom ?? 480) : draft.arrivalFrom)} on {shortDate(mode === 'quote' ? quoted.start : draft.start)}.</li>
                 {mode === 'quote' && quoted.payDeadline && <li>Your 12-hour pre-payment window closes at <strong>{clockTime(quoted.payDeadline)}</strong>.</li>}
-                <li>If you miss the arrival window, the slot is released and the first payment is kept in the app.</li>
+                <li>If you miss the 12-hour arrival window, the place is released and the 20% advance is kept in the app.</li>
               </>}
             </ul>
             <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to these terms and the host’s rules.</span></label>

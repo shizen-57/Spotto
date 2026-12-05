@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { HOLD_MINUTES, HOSTS, hourlyAdvance, LONG_HOLD_HOURS } from '../lib/data.js';
+import { HOLD_MINUTES, HOSTS, hourlyAdvance, LONG_HOLD_HOURS, TERM_PAYMENT_SPLIT } from '../lib/data.js';
 import { whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
 import { downloadIcs } from '../lib/ics.js';
 import { navigate } from '../lib/router.js';
 import { pinLabel } from '../lib/space.js';
-import { actions, at, bookingByRef, holdEndsAt, liveBill, spaceById, useApp, useNow } from '../lib/store.js';
+import { actions, at, bookingByRef, holdEndsAt, liveBill, spaceById, termSettlement, useApp, useNow } from '../lib/store.js';
 import { clockTime, durationLabel, hhmm, stampTime } from '../lib/time.js';
 import { SpaceMap } from '../map/SpaceMap.jsx';
 import { Segmented, Status } from '../ui/bits.jsx';
@@ -23,9 +23,11 @@ function openReceipt(b, sp) {
   const row = (k, v) => `<tr><td>${esc(k)}</td><td style="text-align:right">${esc(v)}</td></tr>`;
   const body = b.kind === 'hourly'
     ? row('Time used', durationLabel(b.usedMinutes ?? 0)) + row(`Billed (${b.billedMinutes ?? 0} min)`, taka(b.subtotal ?? 0)) + row('Service fee (2%)', taka(b.fee ?? 0)) + row('Advance paid', `−${taka(b.advance)}`) + `<tfoot>${row('Paid at checkout', taka(b.duePaid ?? 0))}${row('Total', taka(b.total ?? b.advance))}</tfoot>`
-    : row('Subtotal', taka(b.subtotal)) + row('Service fee (2%)', taka(b.fee)) + row('First 50% paid', taka(b.advance))
-      + row(b.finalPaid ? 'Final 50% paid' : 'Final 50% due', taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0)))
-      + `<tfoot>${row('Total contract', taka(b.total))}</tfoot>`;
+    : row('Subtotal', taka(b.subtotal)) + row('Service fee (2%)', taka(b.fee)) + row('20% advance paid', taka(b.advance))
+      + (b.usedDays ? row('Service used', `${b.usedDays} of ${b.totalDays} days`) + row('Used subtotal', taka(b.usedSubtotal ?? b.subtotal)) : '')
+      + row(b.finalPaid ? 'Final bill paid' : 'Balance at checkout', taka(b.finalPaid ? (b.finalDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0)))
+      + (b.refund ? row('Refunded', taka(b.refund)) : '')
+      + `<tfoot>${row('Charged for service used', taka(b.usedTotal ?? b.total))}</tfoot>`;
   w.document.write(`<!doctype html><title>Receipt ${esc(b.ref)}</title><style>body{font:14px/1.5 system-ui;padding:32px;color:#15140f;background:#fff}h1{font-size:22px;margin:0 0 2px}table{width:100%;border-collapse:collapse;margin-top:18px}td{padding:8px 0;border-bottom:1px solid #eee}tfoot td{font-weight:700;border-bottom:0}small{color:#6f6b5d}button{margin-top:24px;padding:10px 16px;font:inherit;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}@media print{button{display:none}}</style>
   <h1>Spotto receipt</h1><small>Sample receipt from a prototype · not a tax invoice</small>
   <table>${row('Reference', b.ref)}${row('Space', sp.name)}${row('When', whenText(b))}${row('Paid with', b.finalPay ?? b.pay)}${body}</table><button onclick="print()">Print</button>`);
@@ -60,26 +62,37 @@ function EndSession({ open, onClose, b, space }) {
 function TermCheckout({ open, onClose, b, space, mode = 'complete' }) {
   const st = useApp();
   const [pay, setPay] = useState(st.profile.pay === 'Invoice' ? 'bKash' : st.profile.pay ?? 'bKash');
-  const due = b.finalDue ?? b.balanceDue ?? Math.max(0, (b.total ?? 0) - (b.advance ?? 0));
+  const s = termSettlement(b);
+  const due = mode === 'complete' ? s.due : (b.finalDue ?? s.due);
+  const refund = mode === 'complete' ? s.refund : (b.refund ?? 0);
   const submit = () => {
-    if (mode === 'complete') actions.completeTerm(b.ref, pay);
-    else actions.payTermBalance(b.ref, pay);
+    const res = mode === 'complete' ? actions.completeTerm(b.ref, pay) : actions.payTermBalance(b.ref, pay);
     onClose();
-    toast(mode === 'complete' ? `Paid ${taka(due)} · service complete` : `Paid ${taka(due)} · all settled`, { icon: 'check' });
+    if (res?.error) return toast(res.error, { tone: 'stop', icon: 'alert' });
+    toast(res?.due ? `Paid ${taka(res.due)} · checkout complete` : res?.refund ? `Checked out · ${taka(res.refund)} refunded` : 'Checked out · nothing more to pay', { icon: 'check' });
   };
   return (
-    <Sheet open={open} onClose={onClose} title={mode === 'complete' ? 'End service and pay' : 'Pay remaining 50%'} eyebrow={space.name} width={440}>
+    <Sheet open={open} onClose={onClose} title={mode === 'complete' ? 'End service & settle' : 'Pay final bill'} eyebrow={space.name} width={460}>
       <dl className="stack" style={{ gap: 0, margin: 0 }}>
+        {mode === 'complete' && <>
+          <div className="kv"><dt>Service used</dt><dd>{s.usedDays} of {s.totalDays} days</dd></div>
+          <div className="kv"><dt>Used subtotal</dt><dd>{taka(s.usedSubtotal)}</dd></div>
+          <div className="kv"><dt>Service fee (2%)</dt><dd>{taka(s.usedFee)}</dd></div>
+        </>}
         <div className="kv"><dt>Total contract</dt><dd>{taka(b.total ?? 0)}</dd></div>
-        <div className="kv"><dt>First 50% paid</dt><dd>−{taka(b.advance ?? 0)}</dd></div>
-        <div className="kv"><dt>Remaining 50%</dt><dd>{taka(due)}</dd></div>
+        <div className="kv"><dt>Advance paid</dt><dd>−{taka(b.advance ?? 0)}</dd></div>
+        <div className="kv"><dt>{refund ? 'Refund due' : 'Final bill'}</dt><dd>{taka(refund || due)}</dd></div>
       </dl>
-      <div className="booker-total" style={{ margin: '6px 0 16px' }}><span>Pay now</span><strong>{taka(due)}</strong></div>
-      <div className="fieldset" style={{ marginBottom: 16 }}><span className="label">Pay with</span>
+      <div className="booker-total" style={{ margin: '6px 0 16px' }}><span>{refund ? 'Refund' : 'Pay now'}</span><strong>{taka(refund || due)}</strong></div>
+      {!!due && <div className="fieldset" style={{ marginBottom: 16 }}><span className="label">Pay with</span>
         <Segmented value={pay} onChange={setPay} label="Payment method" options={['bKash', 'Nagad', 'Card', 'Invoice']} />
-      </div>
-      <button className="btn signal lg block" data-autofocus onClick={submit}>{mode === 'complete' ? `End service & pay ${taka(due)}` : `Pay ${taka(due)}`}</button>
-      <p className="tiny muted center" style={{ marginTop: 10 }}>The host is notified when both halves are settled.</p>
+      </div>}
+      <button className="btn signal lg block" data-autofocus onClick={submit}>
+        {due ? `Pay ${taka(due)} & check out` : refund ? `Check out & refund ${taka(refund)}` : 'Check out · nothing more to pay'}
+      </button>
+      <p className="tiny muted center" style={{ marginTop: 10 }}>
+        {mode === 'complete' ? 'The bill covers only the days the service was used. The place is released after checkout and the host is notified.' : 'The host is notified when the final bill is settled.'}
+      </p>
     </Sheet>
   );
 }
@@ -122,7 +135,7 @@ export default function BookingDetail({ params }) {
     );
   } else if (b.kind === 'request' && b.status === 'quoted') {
     const total = b.quote.monthly * b.months;
-    const first = Math.ceil((total + Math.round(total * 0.02)) / 2);
+    const first = Math.ceil((total + Math.round(total * 0.02)) * TERM_PAYMENT_SPLIT);
     action = (
       <div className="action-card hot">
         <span className="label">The host sent a price</span>
@@ -131,25 +144,25 @@ export default function BookingDetail({ params }) {
           <span className="small">{taka(total)} for {b.months} months, plus the 2% service fee</span>
           {b.quote.note && <p className="small">“{b.quote.note}”</p>}
         </div>
-        <button className="btn signal block" onClick={() => { actions.acceptQuote(b.ref); navigate(`/checkout/quote/${b.ref}`); }}>Accept quote · pay {taka(first)}</button>
-        <p className="tiny muted center">Accepting opens a 12-hour window to pay the first 50%.</p>
+        <button className="btn signal block" onClick={() => { actions.acceptQuote(b.ref); navigate(`/checkout/quote/${b.ref}`); }}>Accept quote · pay 20% ({taka(first)})</button>
+        <p className="tiny muted center">Accepting opens a 12-hour window to pay the 20% advance.</p>
         <button className="btn ghost block" onClick={() => setConfirm('decline')}>Decline</button>
       </div>
     );
   } else if (b.kind === 'request' && b.status === 'accepted') {
     const total = b.quote.monthly * b.months;
-    const first = Math.ceil((total + Math.round(total * 0.02)) / 2);
+    const first = Math.ceil((total + Math.round(total * 0.02)) * TERM_PAYMENT_SPLIT);
     action = (
       <div className="action-card hot">
         <span className="label">Quote accepted · pre-payment window</span>
-        <h3 className="h3">Pay the first 50% within 12 hours</h3>
-        <p className="small muted">Pay by {b.payDeadline ? clockTime(b.payDeadline) : 'the end of the window'} to keep your slot. After that the host may release it.</p>
+        <h3 className="h3">Pay the 20% advance within 12 hours</h3>
+        <p className="small muted">Pay by {b.payDeadline ? clockTime(b.payDeadline) : 'the end of the window'} to keep your slot. After that the place is released and the advance is kept.</p>
         <div className="quote-box">
           <strong className="display">{taka(b.quote.monthly)}<span className="small muted"> / month</span></strong>
-          <span className="small">{taka(total)} for {b.months} months · first 50% now, rest at checkout</span>
+          <span className="small">{taka(total)} for {b.months} months · 20% now, final bill at checkout</span>
           {b.quote.note && <p className="small">“{b.quote.note}”</p>}
         </div>
-        <button className="btn signal block" onClick={() => navigate(`/checkout/quote/${b.ref}`)}>Pay first 50% · {taka(first)}</button>
+        <button className="btn signal block" onClick={() => navigate(`/checkout/quote/${b.ref}`)}>Pay 20% advance · {taka(first)}</button>
       </div>
     );
   } else if (b.kind === 'request' && b.status === 'requested') {
@@ -180,10 +193,10 @@ export default function BookingDetail({ params }) {
   } else if (b.kind === 'monthly' && b.status === 'active') {
     action = (
       <div className="action-card go">
-        <span className="label">Service active · first 50% paid</span>
-        <h3 className="h3">Remaining 50% due at checkout</h3>
-        <p className="small muted">When you leave, end the service and pay the other half. The host can also scan your QR to check you out.</p>
-        <button className="btn signal block" onClick={() => setSettling('complete')}>End service & pay remaining 50%</button>
+        <span className="label">Service active · 20% advance paid</span>
+        <h3 className="h3">Final bill is prorated at checkout</h3>
+        <p className="small muted">When you leave, end the service. You only pay for the days used, minus your 20% advance. The host can also scan your QR to check you out.</p>
+        <button className="btn signal block" onClick={() => setSettling('complete')}>End service & settle</button>
       </div>
     );
   } else if (b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid) {
@@ -191,17 +204,17 @@ export default function BookingDetail({ params }) {
     action = (
       <div className="action-card hot">
         <span className="label">Service ended</span>
-        <h3 className="h3">Final 50% due · {taka(due)}</h3>
-        <p className="small muted">The host closed the service. Pay the remaining 50% to complete the booking.</p>
-        <button className="btn signal block" onClick={() => setSettling('pay')}>Pay remaining 50%</button>
+        <h3 className="h3">Final bill due · {taka(due)}</h3>
+        <p className="small muted">The host closed the service. Settle the prorated bill to complete the booking.</p>
+        <button className="btn signal block" onClick={() => setSettling('pay')}>Pay final bill</button>
       </div>
     );
   } else if (b.status === 'expired') {
     const why = b.kind === 'hourly'
       ? `Nobody checked in by ${hhmm(b.from + HOLD_MINUTES)}, so the spot was released and the advance was kept.`
       : b.payDeadline
-        ? 'The 12-hour pre-payment window closed before the first 50% was paid.'
-        : `Nobody checked in within ${LONG_HOLD_HOURS} hours of ${hhmm(b.arrivalFrom ?? 480)}, so the slot was released and the first payment was kept.`;
+        ? 'The 12-hour pre-payment window closed before the 20% advance was paid.'
+        : `Nobody checked in within ${LONG_HOLD_HOURS} hours of ${hhmm(b.arrivalFrom ?? 480)}, so the place was released and the 20% advance was kept.`;
     action = <div className="action-card"><h3 className="h3">This hold expired</h3><p className="small muted">{why}</p><button className="btn ghost block" onClick={() => navigate(`/space/${sp.id}`)}>Book again</button></div>;
   } else if (b.status === 'declined') {
     action = <div className="action-card"><h3 className="h3">The host declined</h3><p className="small muted">They don’t have room for this request. Try another yard nearby.</p><button className="btn ghost block" onClick={() => navigate(`/explore?cat=${encodeURIComponent(sp.type)}`)}>See similar spaces</button></div>;

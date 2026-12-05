@@ -29,7 +29,7 @@ export function whenText(b) {
   const arrive = b.arrivalFrom != null ? ` · arrive ${hhmm(b.arrivalFrom)}` : '';
   if (b.kind === 'request') {
     if (b.status === 'quoted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · quote ready`;
-    if (b.status === 'accepted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · pay first 50% within 12 h`;
+    if (b.status === 'accepted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · pay 20% advance within 12 h`;
     return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · ${b.goods}`;
   }
   if (b.status === 'held' || b.status === 'confirmed') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive} · ${LONG_HOLD_HOURS} h arrival window`;
@@ -49,13 +49,13 @@ export function amountText(b) {
   if (b.kind === 'request') {
     if (b.status === 'requested') return 'Awaiting quote';
     if (b.status === 'quoted') return `${taka(b.quote.monthly)}/mo quoted`;
-    if (b.status === 'accepted') return `${taka(b.quote.monthly)}/mo · first 50% due`;
+    if (b.status === 'accepted') return `${taka(b.quote.monthly)}/mo · 20% advance due`;
     if (b.status === 'declined') return '—';
     if (b.status === 'expired') return 'Window closed';
   }
-  if (b.status === 'held' || b.status === 'confirmed') return `${taka(b.advance)} · first 50% paid`;
-  if (b.status === 'active') return `${taka(b.advance)} · first 50% paid`;
-  if (b.status === 'completed' && !b.finalPaid) return `${taka(b.finalDue ?? b.balanceDue ?? 0)} final 50% due`;
+  if (b.status === 'held' || b.status === 'confirmed') return `${taka(b.advance)} · 20% advance paid`;
+  if (b.status === 'active') return `${taka(b.advance)} · 20% advance paid`;
+  if (b.status === 'completed' && !b.finalPaid) return `${taka(b.finalDue ?? b.balanceDue ?? 0)} final bill due`;
   if (b.status === 'expired') return `${taka(b.advance)} kept`;
   return taka(b.total ?? 0);
 }
