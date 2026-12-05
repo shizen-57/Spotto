@@ -5,7 +5,7 @@ import { amountText, bucket, whenText } from '../lib/booking.js';
 import { cx, taka } from '../lib/format.js';
 import { navigate } from '../lib/router.js';
 import { holdEndsAt, liveBill, spaceById, useApp, useNow } from '../lib/store.js';
-import { durationLabel, hhmm } from '../lib/time.js';
+import { durationLabel, hhmm, shortDate } from '../lib/time.js';
 import { Empty, Status } from '../ui/bits.jsx';
 import { SpacePhoto } from '../ui/Photo.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -37,15 +37,15 @@ export function BookingStrip({ b, space }) {
     hint = mins > HOLD_MINUTES ? 'Check in when you arrive. Released if you’re not there by the hold time.' : `Check in within ${durationLabel(Math.max(0, mins))} or the spot is released.`;
   }
   if (b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status)) {
-    hint = `Arrive ${hhmm(b.arrivalFrom ?? 480)} · show your QR at the gate within 12 h.`;
+    hint = (b.term ?? 'month') === 'month' ? `Lease starts ${shortDate(b.start)} · collect the keys with your QR pass.` : `Move in any time from ${shortDate(b.start)} · show your QR pass at the gate.`;
   }
-  if (b.kind === 'request' && b.status === 'quoted') hint = 'The host sent a price. Accept and pay the first 20%.';
-  if (b.kind === 'request' && b.status === 'accepted') hint = 'Quote accepted. Pay the first 20% within 12 h.';
+  if (b.kind === 'request' && b.status === 'quoted') hint = 'The host sent a price for your dates. Accept it and pay a 20% advance.';
+  if (b.kind === 'request' && b.status === 'accepted') hint = 'Quote accepted. Pay the 20% advance within 12 hours.';
   if (b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid) hint = 'Service ended. The final bill is due.';
   const cta = b.kind === 'request' && b.status === 'quoted' ? 'Accept quote'
     : b.kind === 'request' && b.status === 'accepted' ? 'Pay 20%'
       : b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status) ? 'Show QR'
-        : b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid ? 'Pay 20%'
+        : b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid ? 'Pay final bill'
           : 'Open';
   return (
     <a href={`#/trips/${b.ref}`} className={cx('strip', `strip-${b.status}`)}>

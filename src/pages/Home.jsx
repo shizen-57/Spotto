@@ -16,7 +16,7 @@ export default function Home() {
   const st = useApp();
   const [q, setQ] = useState('');
   const live = st.spaces.filter((s) => s.status === 'live');
-  const nearby = useMemo(() => [...live].sort((a, b) => distanceKm(a) - distanceKm(b)).slice(0, 6), [live]);
+  const nearby = useMemo(() => [...live].sort((a, b) => distanceKm(a) - distanceKm(b)).slice(0, 8), [live]);
   const openNow = live.filter((s) => s.hourly && freeNow(st, s) > 0);
   const attention = st.bookings.filter((b) => b.renter === 'you' && (b.status === 'active' || b.status === 'held' || b.status === 'quoted'))
     .sort((a, b) => ['active', 'quoted', 'held'].indexOf(a.status) - ['active', 'quoted', 'held'].indexOf(b.status)).slice(0, 2);

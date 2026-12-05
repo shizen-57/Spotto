@@ -66,3 +66,6 @@
   .mobile-reserve strong { font-size: 19px; }
   .detail { padding-bottom: 150px; }
 }
+
+.arrive-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.arrive-input { width: 150px; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }

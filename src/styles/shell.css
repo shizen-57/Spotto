@@ -59,7 +59,7 @@
 .pop-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: 8px; text-align: left; font-size: 14px; font-weight: 550; }
 .pop-item:hover { background: var(--paper-2); }
 .pop-item.on { background: var(--paper-2); }
-.pop-item strong { display: block; font-size: 14px; }
+.pop-item strong { display: block; font-size: 14px; font-weight: 650; }
 .pop-item .muted { display: block; font-size: 12.5px; }
 .pop-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-2); flex: none; }
 .pop-item.on .pop-icon { background: var(--signal); border-color: var(--ink); }

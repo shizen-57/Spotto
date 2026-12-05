@@ -87,3 +87,16 @@
 .notfound .display { font-size: clamp(120px, 22vw, 260px); -webkit-text-stroke: 2px var(--ink); color: transparent; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 560px) { .two-col { grid-template-columns: 1fr; } }
+
+/* ---------- address block ---------- */
+.address { display: grid; gap: 14px; }
+.address-text { display: flex; gap: 10px; align-items: flex-start; }
+.address-text > svg { flex: none; margin-top: 3px; color: var(--ink-3); }
+.address-line { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.address-coords { display: inline-block; margin-top: 4px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 2px; }
+.address-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.address.compact { gap: 12px; }
+.address.compact .address-actions .btn { flex: 1 1 auto; justify-content: center; }
+.detail-location { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; align-items: stretch; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--card); }
+.detail-location .spacemap { height: 220px; border-radius: var(--r-1); overflow: hidden; }
+@media (max-width: 760px) { .detail-location { grid-template-columns: 1fr; } }

@@ -1,17 +1,23 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS, openingDay, seedState, sessionBill, TERM_ARRIVAL_CLOSES, TERM_ARRIVAL_OPENS, TERM_PAYMENT_SPLIT } from './data.js';
-import { termDays } from './booking.js';
+import { DATA_VERSION, HOLD_MINUTES, hourlyAdvance, LONG_HOLD_HOURS, openingDay, seedState, sessionBill, TERM_PAYMENT_SPLIT } from './data.js';
+import { quoteSubtotal, termDays } from './booking.js';
 import { newRef, normalizePlate } from './format.js';
+import { samePlate, sightingId } from './anpr.js';
 import { addDays, currentSlot, dayKey, hhmm, keyToDate, nowMinutes, shortDate, SLOT } from './time.js';
 
-const KEY = 'spotto.v10';
+const KEY = 'spotto.data';
+
+/** Frames captured by real (webcam/stream) cameras: kept in memory for this session only. */
+export const liveSnapshots = new Map();
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('spotto') : null;
 const listeners = new Set();
 
 function load() {
   try {
+    // Drop saves from older builds, which used one key per version.
+    for (const k of Object.keys(localStorage)) if (/^spotto\.v\d+$/.test(k)) localStorage.removeItem(k);
     const stored = JSON.parse(localStorage.getItem(KEY));
-    if (stored?.version === 10) return stored;
+    if (stored?.version === DATA_VERSION) return stored;
   } catch { /* fall through to a fresh demo */ }
   return seedState();
 }
@@ -26,7 +32,7 @@ function commit(next, broadcast = true) {
 }
 
 channel?.addEventListener('message', (event) => {
-  if (event.data?.version === 10) commit(event.data, false);
+  if (event.data?.version === DATA_VERSION) commit(event.data, false);
 });
 
 export function getState() {
@@ -63,21 +69,16 @@ export function at(day, minutes) {
   return d.getTime();
 }
 
+/** An hourly hold can be checked in from 15 minutes before arrival until the hold ends. */
+export const checkInOpen = (b, now = Date.now()) => b.kind === 'hourly' && now >= at(b.date, b.from - 15) && now <= at(b.date, b.from + HOLD_MINUTES);
+
 export const holdEndsAt = (b) => {
   if (b.kind === 'hourly') return at(b.date, b.from + HOLD_MINUTES);
-  return b.holdUntil ?? at(b.start, (b.arrivalFrom ?? TERM_ARRIVAL_OPENS) + LONG_HOLD_HOURS * 60);
+  if (b.holdUntil) return b.holdUntil;
+  // Storage and leases have no arrival time: the place stays reserved until the booking ends.
+  if (b.arrivalFrom == null) return at(addDays(b.start, termDays(b.term ?? 'month', b.count ?? b.months ?? 1)), 0);
+  return at(b.start, b.arrivalFrom + LONG_HOLD_HOURS * 60);
 };
-
-/** 30-minute arrival slots for weekly/monthly services, 08:00–20:00. */
-export function termArrivalSlots(day) {
-  const today = day === dayKey();
-  const cut = nowMinutes() + 30;
-  const slots = [];
-  for (let m = TERM_ARRIVAL_OPENS; m < TERM_ARRIVAL_CLOSES; m += 30) {
-    slots.push({ minutes: m, state: today && m < cut ? 'past' : 'open' });
-  }
-  return slots;
-}
 
 export function dayAvailability(st, space, day) {
   if (!space.hourly) return '0'.repeat(48);
@@ -157,7 +158,7 @@ export function sameTermConflict(st, space, start, term, count, renter) {
  */
 export function termSettlement(b, now = Date.now()) {
   const totalDays = Math.max(1, termDays(b.term ?? 'month', b.count ?? b.months ?? 1));
-  const serviceStart = b.checkInAt ?? at(b.start, b.arrivalFrom ?? TERM_ARRIVAL_OPENS);
+  const serviceStart = b.checkInAt ?? at(b.start, b.arrivalFrom ?? 0);
   const elapsed = Math.max(0, (b.endedAt ?? now) - serviceStart);
   const usedDays = Math.min(totalDays, Math.max(1, Math.ceil(elapsed / 86400000)));
   const subtotal = b.subtotal ?? 0;
@@ -192,8 +193,12 @@ export function termSpaceStatus(st, space, day = dayKey()) {
 
 /** Transactional conflict check for hourly slots. */
 export function checkHourlyConflict(st, space, date, from, plate) {
-  if (arrivalStates(st, space, date)[from / SLOT] !== 'open') {
-    return 'This slot is already booked or closed. Please pick another time.';
+  const opens = (space.hourly?.opens ?? 0) * 60;
+  const closes = (space.hourly?.closes ?? 24) * 60;
+  if (from < opens || from >= closes) return 'The space is closed at that time.';
+  if (date === dayKey() && from < nowMinutes() - 5) return 'That arrival time has already passed.';
+  if (arrivalStates(st, space, date)[Math.floor(from / SLOT)] !== 'open') {
+    return 'There’s no free space at that time. Please pick another time.';
   }
   if (plate) {
     const np = normalizePlate(plate);
@@ -212,7 +217,8 @@ export function checkHourlyConflict(st, space, date, from, plate) {
  */
 export function termQuote(space, qty, term = 'month', count = 1) {
   let subtotal;
-  if (term === 'week') subtotal = Math.round(((space.rate * qty) / 4.2) * 1.12 * count);
+  if (term === 'day') subtotal = Math.round((space.rate / 30) * qty * count);
+  else if (term === 'week') subtotal = Math.round(((space.rate * qty) / 4.2) * 1.12 * count);
   else subtotal = Math.round(space.rate * qty * count);
   const fee = Math.round(subtotal * 0.02);
   const total = subtotal + fee;
@@ -276,9 +282,8 @@ export const actions = {
     return b;
   },
 
-  createMonthly(space, { qty, term = 'month', count, months, start, plate, pay, arrivalFrom }) {
+  createMonthly(space, { qty, term = 'month', count, months, start, plate, pay }) {
     const c = count ?? months ?? 1;
-    const arrive = arrivalFrom ?? TERM_ARRIVAL_OPENS;
     const renter = state.profile.id === 'you' ? 'you' : state.profile.company;
     const same = sameTermConflict(state, space, start, term, c, renter);
     if (same) return { error: `You already have ${space.name} booked for those dates (${same.ref}).` };
@@ -287,25 +292,24 @@ export const actions = {
       return { error: rem === 0 ? 'This place is fully booked for those dates.' : `Only ${rem} units left for those dates.` };
     }
     const q = termQuote(space, qty, term, c);
-    const holdUntil = at(start, arrive + LONG_HOLD_HOURS * 60);
     const b = {
       ref: newRef(), spaceId: space.id, kind: 'monthly',
-      renter, plate, qty, term, count: c, months: term === 'month' ? c : 1, start, arrivalFrom: arrive, pay,
-      status: 'held', holdUntil, createdAt: Date.now(), ...q,
+      renter, plate, qty, term, count: c, months: term === 'month' ? c : 1, start, pay,
+      status: 'confirmed', createdAt: Date.now(), ...q,
     };
     update((st) => ({
       bookings: [b, ...st.bookings],
-      notifications: [note('renter', 'Booking held · 20% advance paid', `${b.ref} · ${space.name} · arrive ${hhmm(arrive)} within 12h`, `/trips/${b.ref}`),
+      notifications: [note('renter', 'Booking confirmed · 20% advance paid', `${b.ref} · ${space.name} · move in from ${shortDate(start)}`, `/trips/${b.ref}`),
         ...hostNote(space, `New booking · ${space.name}`, `${st.profile.company} · ${b.ref} · place occupied`, '/host/reservations'), ...st.notifications],
     }));
     return b;
   },
 
-  requestSpace(space, { start, arrivalFrom, months, goods, size, note: text }) {
+  requestSpace(space, { start, days, goods, size, note: text }) {
     const b = {
       ref: newRef(), spaceId: space.id, kind: 'request',
       renter: state.profile.id === 'you' ? 'you' : state.profile.company,
-      start, arrivalFrom: arrivalFrom ?? TERM_ARRIVAL_OPENS, months, goods, size, note: text, status: 'requested', createdAt: Date.now(),
+      start, term: 'day', count: days, months: Math.max(1, Math.round(days / 30)), goods, size, note: text, status: 'requested', createdAt: Date.now(),
     };
     update((st) => ({
       bookings: [b, ...st.bookings],
@@ -341,7 +345,7 @@ export const actions = {
     update((st) => ({
       bookings: patch(ref, () => ({ status: 'accepted', acceptedAt: Date.now(), payDeadline }))(st),
       notifications: [
-        note('renter', 'Quote accepted · pay 20% advance', `${sp.name} · pay within 12 h to keep your arrival slot`, `/checkout/quote/${ref}`),
+        note('renter', 'Quote accepted · pay 20% advance', `${sp.name} · pay within 12 h to keep your dates`, `/checkout/quote/${ref}`),
         ...hostNote(sp, 'Quote accepted', `${st.profile.company} · waiting for 20% advance`, '/host/reservations'), ...st.notifications,
       ],
     }));
@@ -351,32 +355,32 @@ export const actions = {
   payQuote(ref, pay) {
     const b = bookingByRef(state, ref);
     const sp = spaceById(state, b.spaceId);
-    const same = sameTermConflict(state, sp, b.start, 'month', b.months, b.renter);
+    const term = b.term ?? 'month';
+    const count = b.count ?? b.months ?? 1;
+    const same = sameTermConflict(state, sp, b.start, term, count, b.renter);
     if (same) return { error: `This place is already booked for those dates (${same.ref}).` };
-    const rem = remainingTermCapacity(state, sp, b.start, 'month', b.months);
+    const rem = remainingTermCapacity(state, sp, b.start, term, count);
     if (rem <= 0) return { error: 'This place is fully booked for those dates.' };
-    const subtotal = b.quote.monthly * b.months;
+    const subtotal = quoteSubtotal(b);
     const fee = Math.round(subtotal * 0.02);
     const total = subtotal + fee;
     const advance = Math.ceil(total * TERM_PAYMENT_SPLIT);
     const balanceDue = total - advance;
-    const arrive = b.arrivalFrom ?? TERM_ARRIVAL_OPENS;
-    const holdUntil = at(b.start, arrive + LONG_HOLD_HOURS * 60);
     update((st) => ({
       bookings: patch(ref, () => ({
-        kind: 'monthly', term: 'month', count: b.months, months: b.months, qty: b.qty ?? 1,
-        status: 'held', pay, subtotal, fee, total, advance, balanceDue,
-        arrivalFrom: arrive, holdUntil, paidAt: Date.now(), payDeadline: null,
+        kind: 'monthly', term, count, months: b.months, qty: b.qty ?? 1,
+        status: 'confirmed', pay, subtotal, fee, total, advance, balanceDue,
+        paidAt: Date.now(), payDeadline: null,
       }))(st),
       notifications: [
-        note('renter', 'Booking held · 20% advance paid', `${ref} · ${sp.name} · arrive ${hhmm(arrive)} within 12 h`, `/trips/${ref}`),
+        note('renter', 'Booking confirmed · 20% advance paid', `${ref} · ${sp.name} · move in from ${shortDate(b.start)}`, `/trips/${ref}`),
         ...hostNote(sp, 'Quote accepted · 20% advance paid', `${ref} · ${sp.name} · place occupied`, '/host/reservations'), ...st.notifications,
       ],
     }));
     return b;
   },
 
-  checkIn(ref) {
+  checkIn(ref, { via } = {}) {
     const b = bookingByRef(state, ref);
     if (!b) return { error: 'Booking not found.' };
     if (!['held', 'confirmed'].includes(b.status)) return { error: 'This booking is not waiting for check-in.' };
@@ -386,20 +390,20 @@ export const actions = {
       const opensAt = at(b.date, b.from - 15);
       const closesAt = at(b.date, b.from + HOLD_MINUTES);
       if (now < opensAt) return { error: `Check-in opens at ${hhmm(b.from - 15)}.` };
-      if (now > closesAt) return { error: `The ${HOLD_MINUTES}-minute hold has passed. The advance is kept and the spot is free again.` };
+      if (now > closesAt) return { error: `The ${HOLD_MINUTES}-minute hold has passed. The spot has been released and the advance isn’t refunded.` };
     } else if (b.kind === 'monthly') {
-      const opensAt = at(b.start, (b.arrivalFrom ?? TERM_ARRIVAL_OPENS) - 60);
+      const opensAt = at(b.start, b.arrivalFrom != null ? b.arrivalFrom - 60 : 0);
       const closesAt = holdEndsAt(b);
-      if (now < opensAt) return { error: `Check-in opens at ${hhmm((b.arrivalFrom ?? TERM_ARRIVAL_OPENS) - 60)} on ${shortDate(b.start)}.` };
-      if (now > closesAt) return { error: `The ${LONG_HOLD_HOURS}-hour arrival window has closed. The advance is kept and the place is free again.` };
+      if (now < opensAt) return { error: `You can move in from ${shortDate(b.start)}.` };
+      if (now > closesAt) return { error: 'This booking has ended without a move-in. The place has been released and the advance isn’t refunded.' };
     } else {
       return { error: 'This booking cannot be checked in.' };
     }
     update((st) => ({
       bookings: patch(ref, () => ({ status: 'active', checkInAt: now }))(st),
       notifications: [
-        note('renter', b.kind === 'hourly' ? 'Checked in · timer running' : 'Checked in · service started', `${ref} · ${sp.name}`, `/trips/${ref}`),
-        ...hostNote(sp, `${b.plate ?? (b.renter === 'you' ? 'Renter' : b.renter)} checked in`, `${ref} · ${sp.name}`, '/host/reservations'), ...st.notifications,
+        note('renter', b.kind === 'hourly' ? 'Checked in · timer running' : 'Checked in · service started', `${ref} · ${sp.name}${via === 'camera' ? ' · your plate was read at the gate' : ''}`, `/trips/${ref}`),
+        ...hostNote(sp, via === 'camera' ? `Plate read · ${b.plate} checked in` : `${b.plate ?? (b.renter === 'you' ? 'Renter' : b.renter)} checked in`, `${ref} · ${sp.name}${via === 'camera' ? ' · gate opened automatically' : ''}`, via === 'camera' ? '/host/cameras' : '/host/reservations'), ...st.notifications,
       ],
     }));
     return { ok: true };
@@ -490,7 +494,7 @@ export const actions = {
         ...lapsed.filter((b) => b.renter === 'you').map((b) => (
           b.status === 'accepted'
             ? note('renter', 'Pre-payment window closed', `${b.ref} · the 12 h payment window ended`, `/trips/${b.ref}`)
-            : note('renter', 'Hold expired · advance kept', `${b.ref} · missed ${b.kind === 'hourly' ? `${HOLD_MINUTES} min` : `${LONG_HOLD_HOURS} h`} arrival window`, `/trips/${b.ref}`)
+            : note('renter', 'Hold expired · advance not refunded', b.kind === 'hourly' ? `${b.ref} · no check-in within ${HOLD_MINUTES} min of arrival` : `${b.ref} · the booked dates ended without a move-in`, `/trips/${b.ref}`)
         )),
         ...lapsed.flatMap((b) => hostNote(spaceById(st, b.spaceId), 'Slot released', `${b.ref} · the slot is free again`, '/host/reservations')),
         ...st.notifications,
@@ -557,8 +561,46 @@ export const actions = {
     update((st) => ({ cameras: (st.cameras ?? []).filter((c) => c.id !== id) }));
   },
 
-  recordGateEvent(ev) {
-    update((st) => ({ gateEvents: [{ id: newRef('G'), at: Date.now(), ...ev }, ...(st.gateEvents ?? [])].slice(0, 40) }));
+  /**
+   * A camera read a plate. Match it to a booking at that space and act on it without a person:
+   * an arriving renter is checked in, a leaving one is checked out and billed. Unclear reads
+   * (confidence under 70%) and vehicles with no booking are only logged, for the host to review.
+   */
+  recordSighting({ cameraId, spaceId, plate, confidence = 0.95, dir = 'in', snapshot }) {
+    const now = Date.now();
+    const booking = state.bookings.find((b) => b.spaceId === spaceId && b.plate && samePlate(b.plate, plate)
+      && ['held', 'confirmed', 'active'].includes(b.status));
+    let outcome = 'not-booked';
+    let note = null;
+    if (confidence < 0.7) outcome = 'review';
+    else if (booking && dir === 'parked') outcome = 'parked';
+    else if (booking && dir === 'in' && ['held', 'confirmed'].includes(booking.status)) {
+      const r = actions.checkIn(booking.ref, { via: 'camera' });
+      outcome = r.ok ? 'checked-in' : 'early';
+      note = r.error ?? null;
+    } else if (booking && dir === 'out' && booking.status === 'active' && booking.kind === 'hourly') {
+      actions.endSession(booking.ref, booking.pay);
+      outcome = 'checked-out';
+    } else if (booking) outcome = 'booked';
+    const s = { id: sightingId(), at: now, cameraId, spaceId, plate, confidence: Math.round(confidence * 100) / 100, outcome, ref: booking?.ref ?? null, note };
+    if (snapshot) liveSnapshots.set(s.id, snapshot);
+    update((st) => ({ sightings: [s, ...(st.sightings ?? [])].slice(0, 400) }));
+    return s;
+  },
+
+  /** The host typed the plate they could see on an unclear read: match it again as a confirmed read. */
+  reviewSighting(id, plate) {
+    const s = (state.sightings ?? []).find((x) => x.id === id);
+    if (!s) return null;
+    update((st) => ({ sightings: st.sightings.filter((x) => x.id !== id) }));
+    const cam = (state.cameras ?? []).find((c) => c.id === s.cameraId);
+    const r = actions.recordSighting({ ...s, plate, confidence: 1, dir: cam?.role === 'exit' ? 'out' : 'in' });
+    update((st) => ({ sightings: st.sightings.map((x) => (x.id === r.id ? { ...x, at: s.at, reviewed: true } : x)) }));
+    return r;
+  },
+
+  setAnprPaused(paused) {
+    update((st) => ({ anpr: { ...(st.anpr ?? {}), paused } }));
   },
 
   /** Mock AI: CCTV sees idle capacity and nudges the owner to list it. */

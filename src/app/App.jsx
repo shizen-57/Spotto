@@ -22,6 +22,7 @@ import HostListing from '../host/HostListing.jsx';
 import Reservations from '../host/Reservations.jsx';
 import Cameras from '../host/Cameras.jsx';
 import NotFound from '../pages/NotFound.jsx';
+import { useAnprEngine } from '../lib/useAnprEngine.js';
 
 const ROUTES = [
   ['/', Home],
@@ -50,7 +51,7 @@ export const WORKSPACES = {
   },
   host: {
     label: 'Hosting', home: '/host',
-    tabs: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Reservations', 'calendar'], ['/host/cameras', 'AI & Cameras', 'camera']],
+    tabs: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Reservations', 'calendar'], ['/host/cameras', 'AI & cameras', 'camera']],
     mobile: [['/host', 'Overview', 'chart'], ['/host/listings', 'Listings', 'grid'], ['/host/reservations', 'Bookings', 'calendar'], ['/host/cameras', 'Cameras', 'camera'], ['/host/me', 'Profile', 'user']],
   },
 };
@@ -181,6 +182,9 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // Gate cameras read plates and check booked vehicles in and out on their own.
+  useAnprEngine();
 
   // Release holds whose renter never arrived.
   useEffect(() => {

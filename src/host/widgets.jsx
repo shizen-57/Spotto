@@ -7,6 +7,8 @@ import { actions, useNow } from '../lib/store.js';
 import { hhmm, nowMinutes } from '../lib/time.js';
 import { Plate, Status } from '../ui/bits.jsx';
 import { toast } from '../ui/overlay.jsx';
+import { Icon } from '../ui/Icon.jsx';
+import { BookingVehicle, MeterCard } from './anpr.jsx';
 
 /* ---------- earnings chart ---------- */
 
@@ -109,15 +111,22 @@ export function BookingSummary({ b, space, renter }) {
         <div className="kv"><dt>Space</dt><dd>{space.name}</dd></div>
         <div className="kv"><dt>When</dt><dd>{whenText(b)}</dd></div>
         {b.kind === 'request' && <div className="kv"><dt>Storing</dt><dd>{b.goods} · {b.size}</dd></div>}
-        {b.plate && <div className="kv"><dt>Vehicle</dt><dd><Plate plate={b.plate} size="sm" /></dd></div>}
+        {b.plate && b.kind !== 'hourly' && <div className="kv"><dt>Vehicle</dt><dd><Plate plate={b.plate} size="sm" /></dd></div>}
         <div className="kv"><dt>Amount</dt><dd>{amountText(b)}</dd></div>
         {b.kind !== 'hourly' && b.total != null && (
           <>
-            <div className="kv"><dt>First 20% paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
+            <div className="kv"><dt>20% advance paid</dt><dd>{taka(b.advance ?? 0)}</dd></div>
             <div className="kv"><dt>{b.finalPaid ? 'Final bill paid' : 'Remaining balance'}</dt><dd>{taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))}</dd></div>
           </>
         )}
       </dl>
+      {b.kind === 'hourly' && <MeterCard b={b} space={space} />}
+      {b.kind === 'hourly' && b.status === 'active' && (
+        <button className="btn block" onClick={() => { const bill = actions.endSession(b.ref, b.pay); toast(`Session ended · ${taka(bill.due)} charged to ${b.pay}`, { icon: 'check' }); }}>
+          <Icon name="close" size={15} />End session now and charge {b.pay}
+        </button>
+      )}
+      {b.plate && <BookingVehicle b={b} space={space} />}
       {b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status) && (
         <div className="action-card">
           <p className="small muted" style={{ margin: 0 }}>Use the QR scanner at the gate, or check the renter in manually.</p>
@@ -127,11 +136,11 @@ export function BookingSummary({ b, space, renter }) {
       {b.kind === 'monthly' && b.status === 'active' && (
         <div className="action-card">
           <p className="small muted" style={{ margin: 0 }}>When the renter leaves, confirm checkout. The final bill becomes due in their app.</p>
-          <button className="btn signal block" onClick={() => { actions.endTermBook(b.ref); toast('Service ended · final 50% due', { icon: 'check' }); }}>Confirm checkout</button>
+          <button className="btn signal block" onClick={() => { actions.endTermBook(b.ref); toast('Service ended · final bill due', { icon: 'check' }); }}>Confirm checkout</button>
         </div>
       )}
       {b.kind === 'monthly' && b.status === 'completed' && !b.finalPaid && (
-        <p className="small muted" style={{ margin: 0 }}>Awaiting the renter’s final 50% payment.</p>
+        <p className="small muted" style={{ margin: 0 }}>Waiting for the renter to pay the final bill.</p>
       )}
     </div>
   );

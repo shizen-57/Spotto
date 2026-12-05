@@ -69,7 +69,7 @@ export function ScanGate({ open, onClose }) {
 
   const endTerm = () => {
     actions.endTermBook(b.ref);
-    toast('Checkout done · final 50% due in the renter’s app', { icon: 'check' });
+    toast('Checked out · the final bill is due in the renter’s app', { icon: 'check' });
     onClose();
   };
 
@@ -110,7 +110,7 @@ export function ScanGate({ open, onClose }) {
               {b.plate && <Plate plate={b.plate} size="sm" />}
             </div>
             {b.kind === 'monthly' && ['held', 'confirmed'].includes(b.status) && (
-              <p className="small muted">First 50% received ({taka(b.advance ?? 0)}). Checking in starts the service.</p>
+              <p className="small muted">20% advance received ({taka(b.advance ?? 0)}). Checking in starts the service.</p>
             )}
             {b.kind === 'hourly' && b.status === 'held' && (
               <p className="small muted">Advance paid ({taka(b.advance ?? 0)}). Checking in starts the live meter.</p>
@@ -133,10 +133,10 @@ export function ScanGate({ open, onClose }) {
               : null}
             {bill && <button className="btn signal lg block" onClick={endHourly}>End session & collect {taka(bill.due)}</button>}
             {b.kind === 'monthly' && b.status === 'active' && (
-              <button className="btn signal lg block" onClick={endTerm}><Icon name="check" />Confirm checkout · final 50% due</button>
+              <button className="btn signal lg block" onClick={endTerm}><Icon name="check" />Confirm checkout · final bill due</button>
             )}
             {b.kind === 'monthly' && b.status === 'completed' && (
-              <p className={cx('small', b.finalPaid ? 'muted' : '')}>{b.finalPaid ? 'Booking closed and paid in full.' : 'Checked out. Waiting for the renter to pay the final 50%.'}</p>
+              <p className={cx('small', b.finalPaid ? 'muted' : '')}>{b.finalPaid ? 'Booking closed and paid in full.' : 'Checked out. Waiting for the renter to pay the final bill.'}</p>
             )}
           </div>
         )}

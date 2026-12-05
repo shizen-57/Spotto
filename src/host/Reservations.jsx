@@ -1,6 +1,6 @@
 ﻿import { motion } from 'motion/react';
 import { useMemo, useState } from 'react';
-import { amountText, renterName, whenText } from '../lib/booking.js';
+import { amountText, lastDay, quoteSubtotal, renterName, termUnitLabel, whenText } from '../lib/booking.js';
 import { cx, normalizePlate, taka } from '../lib/format.js';
 import { setQuery } from '../lib/router.js';
 import { unitOf } from '../lib/space.js';
@@ -27,12 +27,12 @@ function QuoteForm({ b, space, onDone }) {
       <div className="quote-request">
         <div className="kv"><dt>Storing</dt><dd>{b.goods}</dd></div>
         <div className="kv"><dt>Amount</dt><dd>{b.size}</dd></div>
-        <div className="kv"><dt>Term</dt><dd>{b.months} months from {shortDate(b.start)}</dd></div>
+        <div className="kv"><dt>Dates</dt><dd>{shortDate(b.start)} – {shortDate(lastDay(b))} · {termUnitLabel(b.term ?? 'month', b.count ?? b.months)}</dd></div>
         {b.note && <div className="kv"><dt>Note</dt><dd>{b.note}</dd></div>}
       </div>
       <label className="fieldset"><span className="label">Monthly price (৳)</span>
         <input className="field" inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value.replace(/\D/g, ''))} data-autofocus />
-        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)}. Total {taka(value * b.months)} for {b.months} months plus a 2% fee. The renter pays 20% first, then the balance at checkout, and has 12 hours to pay after accepting.</span>
+        <span className="field-hint">Your listed rate is {taka(space.rate)} per {unitOf(space)} per month. Charged per day, that’s <strong>{taka(quoteSubtotal({ ...b, quote: { monthly: value } }))}</strong> for these {termUnitLabel(b.term ?? 'month', b.count ?? b.months)}, plus a 2% fee. The renter pays 20% up front and the rest when they move out.</span>
       </label>
       <label className="fieldset"><span className="label">Message to the renter (optional)</span>
         <textarea className="field" rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Where their goods will go, access times, equipment…" />
@@ -49,7 +49,7 @@ export default function Reservations({ query }) {
   const st = useApp();
   const filter = FILTERS.some(([id]) => id === query.tab) ? query.tab : 'today';
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(query.ref ?? null);
   const [scanOpen, setScanOpen] = useState(false);
   const today = dayKey();
   const mine = new Set(st.spaces.filter((s) => s.host === 'you').map((s) => s.id));
@@ -82,9 +82,9 @@ export default function Reservations({ query }) {
     <div className="page">
       <header className="page-head">
         <div><h1 className="h1">Reservations</h1><p className="muted">{all.length} across your listings</p></div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="res-tools">
           <button className="btn ghost" onClick={() => setScanOpen(true)}><Icon name="scan" />Scan QR</button>
-          <label className="searchbox" style={{ height: 40, width: 280 }}>
+          <label className="searchbox res-search">
             <Icon name="search" size={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Reference, renter or plate" aria-label="Filter reservations" />
           </label>
         </div>
@@ -118,7 +118,7 @@ export default function Reservations({ query }) {
           })}
         </div>
       )}
-      <Sheet open={!!openB} onClose={() => setOpen(null)} title={openB?.status === 'requested' ? 'Reply with a price' : 'Booking'} eyebrow={openB ? `${renterName(openB, st)} · ${relativeTime(openB.createdAt)}` : ''} width={480}>
+      <Sheet open={!!openB} onClose={() => { setOpen(null); if (query.ref) setQuery({ ref: '' }); }} title={openB?.status === 'requested' ? 'Reply with a price' : 'Booking'} eyebrow={openB ? `${renterName(openB, st)} · ${relativeTime(openB.createdAt)}` : ''} width={openB?.plate ? 600 : 480}>
         {openB && (openB.status === 'requested'
           ? <QuoteForm b={openB} space={openSpace} onDone={() => setOpen(null)} />
           : <BookingSummary b={openB} space={openSpace} renter={renterName(openB, st)} />)}

@@ -26,7 +26,8 @@
 .action-card .kv { padding: 8px 0; font-size: 14px; }
 .map-card { padding: 0; overflow: hidden; }
 .map-card .spacemap { height: 190px; border-bottom: 1px solid var(--line); }
-.map-card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px 14px; }
+.map-card-foot { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.map-card-foot > .small { padding-top: 10px; border-top: 1px dashed var(--line); }
 .cancel-link { color: var(--stop); }
 .timeline { display: grid; gap: 0; padding: 6px 20px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-2); }
 .tl-step { display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px dashed var(--line-2); color: var(--ink-4); }

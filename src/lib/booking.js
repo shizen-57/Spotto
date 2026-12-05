@@ -11,9 +11,27 @@ export function termDays(term = 'month', count = 1) {
 }
 
 export function termUnitLabel(term = 'month', count = 1) {
-  const map = { day: 'day', week: 'wk', month: 'mo' };
-  return `${count} ${map[term] ?? 'mo'}`;
+  const word = { day: 'day', week: 'week', month: 'month' }[term] ?? 'month';
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
+
+/** Last day of a booking, inclusive: a 3-day booking from 1 Dec ends on 3 Dec. */
+export function lastDay(b) {
+  return addDays(b.start, termDays(b.term ?? 'month', b.count ?? b.months ?? 1) - 1);
+}
+
+/** Price the host quoted for a request: a monthly rate charged per day for day-based requests. */
+export function quoteSubtotal(b) {
+  if (!b.quote) return 0;
+  if ((b.term ?? 'month') === 'day') return Math.round((b.quote.monthly / 30) * (b.count ?? 30));
+  return b.quote.monthly * (b.months ?? 1);
+}
+
+const range = (b) => {
+  const period = termUnitLabel(b.term ?? 'month', b.count ?? b.months ?? 1);
+  if ((b.term ?? 'month') === 'month') return `From ${shortDate(b.start)} · ${period}`;
+  return `${shortDate(b.start)} – ${shortDate(lastDay(b))} · ${period}`;
+};
 
 /** One line describing when a booking happens, in the terms renters think in. */
 export function whenText(b) {
@@ -24,18 +42,13 @@ export function whenText(b) {
     if (b.status === 'completed') return `${day} · ${clockTime(b.checkInAt)}–${clockTime(b.endedAt)} · ${durationLabel(b.usedMinutes ?? 0)}`;
     return `${day} · arrival ${hhmm(b.from)}`;
   }
-  const days = termDays(b.term ?? 'month', b.count ?? b.months ?? 1);
-  const until = shortDate(addDays(b.start, days));
-  const arrive = b.arrivalFrom != null ? ` · arrive ${hhmm(b.arrivalFrom)}` : '';
   if (b.kind === 'request') {
-    if (b.status === 'quoted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · quote ready`;
-    if (b.status === 'accepted') return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · pay 20% advance within 12 h`;
-    return `From ${shortDate(b.start)}${arrive} · ${b.months} mo · ${b.goods}`;
+    if (b.status === 'quoted') return `${range(b)} · quote ready`;
+    if (b.status === 'accepted') return `${range(b)} · pay the 20% advance within ${LONG_HOLD_HOURS} h`;
+    return `${range(b)} · ${b.goods}`;
   }
-  if (b.status === 'held' || b.status === 'confirmed') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive} · ${LONG_HOLD_HOURS} h arrival window`;
-  if (b.status === 'active') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive} · service active`;
-  if (b.status === 'completed') return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive}`;
-  return `${shortDate(b.start)} – ${until} · ${termUnitLabel(b.term, b.count ?? b.months)}${arrive}`;
+  if (b.status === 'active') return `${range(b)} · in use`;
+  return range(b);
 }
 
 export function amountText(b) {
@@ -48,8 +61,8 @@ export function amountText(b) {
   }
   if (b.kind === 'request') {
     if (b.status === 'requested') return 'Awaiting quote';
-    if (b.status === 'quoted') return `${taka(b.quote.monthly)}/mo quoted`;
-    if (b.status === 'accepted') return `${taka(b.quote.monthly)}/mo · 20% advance due`;
+    if (b.status === 'quoted') return `${taka(quoteSubtotal(b))} quoted`;
+    if (b.status === 'accepted') return `${taka(quoteSubtotal(b))} · 20% advance due`;
     if (b.status === 'declined') return '—';
     if (b.status === 'expired') return 'Window closed';
   }

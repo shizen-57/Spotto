@@ -55,7 +55,7 @@ function AvailabilityTab({ sp }) {
 }
 
 function DetailsTab({ sp }) {
-  const [form, setForm] = useState({ name: sp.name, desc: sp.desc, rate: sp.rate, capacity: sp.capacity });
+  const [form, setForm] = useState({ name: sp.name, desc: sp.desc, rate: sp.rate, capacity: sp.capacity, address: sp.address ?? '', landmark: sp.landmark ?? '' });
   const dirty = form.name !== sp.name || form.desc !== sp.desc || Number(form.rate) !== sp.rate || Number(form.capacity) !== sp.capacity;
   const st = useApp();
   const peers = st.spaces.filter((x) => x.type === sp.type && x.per === sp.per && x.id !== sp.id);
@@ -63,7 +63,7 @@ function DetailsTab({ sp }) {
   const save = (e) => {
     e.preventDefault();
     if (!form.name.trim() || Number(form.rate) <= 0 || Number(form.capacity) <= 0) return toast('Name, rate and capacity are required', { tone: 'stop', icon: 'alert' });
-    actions.updateSpace(sp.id, { name: form.name.trim(), desc: form.desc.trim(), rate: Number(form.rate), capacity: Number(form.capacity) });
+    actions.updateSpace(sp.id, { name: form.name.trim(), desc: form.desc.trim(), rate: Number(form.rate), capacity: Number(form.capacity), address: form.address.trim(), landmark: form.landmark.trim() });
     toast('Listing updated');
   };
   return (
@@ -71,6 +71,10 @@ function DetailsTab({ sp }) {
       <h2 className="h2">Details & pricing</h2>
       <label className="fieldset"><span className="label">Listing name</span><input className="field" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} /></label>
       <label className="fieldset"><span className="label">Description</span><textarea className="field" value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} maxLength={400} /></label>
+      <div className="two-col">
+        <label className="fieldset"><span className="label">Street address</span><input className="field" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} placeholder={`House or plot, road, ${sp.area}`} maxLength={120} /></label>
+        <label className="fieldset"><span className="label">Landmark or gate</span><input className="field" value={form.landmark} onChange={(e) => setForm({ ...form, landmark: e.target.value })} placeholder="Optional" maxLength={80} /></label>
+      </div>
       <div className="two-col">
         <label className="fieldset"><span className="label">Rate · {priceParts(sp).unit}</span>
           <input className="field mono" inputMode="numeric" value={form.rate} onChange={(e) => setForm({ ...form, rate: e.target.value.replace(/\D/g, '') })} />

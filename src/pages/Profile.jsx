@@ -34,7 +34,7 @@ function HostProfile() {
         <span className="profile-avatar">{h.name.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span>
         <div className="grow">
           <div className="row wrap" style={{ gap: 8 }}>
-            <span className="tag signal">Owner / Facility Host</span>
+            <span className="tag signal">Host</span>
           </div>
           <h1 className="h1">{h.name}</h1>
           <p className="muted">{h.org} · Host since {h.since ?? 2024}</p>
@@ -67,7 +67,7 @@ function HostProfile() {
             {mySpaces.map((s) => (
               <button key={s.id} className="pop-item" onClick={() => navigate(`/host/listing/${s.id}`)}>
                 <Icon name="warehouse" />
-                <span className="grow"><strong>{s.name}</strong><span className="tiny muted"> · {s.type}</span></span>
+                <span className="grow"><strong>{s.name}</strong><span className="tiny muted">{s.type} · {s.area}</span></span>
                 <Icon name="chevron" />
               </button>
             ))}
@@ -77,9 +77,9 @@ function HostProfile() {
         <section className="profile-card">
           <h2 className="h2">Workspaces</h2>
           <div className="demo-links">
-            <button className="pop-item" onClick={() => navigate('/host/cameras')}><Icon name="camera" /><span className="grow">AI Camera & Gate Vision</span><Icon name="chevron" /></button>
-            <button className="pop-item" onClick={() => navigate('/me')}><Icon name="user" /><span className="grow">View Renter Profile ({st.profile.name})</span><Icon name="chevron" /></button>
-            <button className="pop-item" onClick={() => navigate('/')}><Icon name="search" /><span className="grow">Switch to Renting</span><Icon name="chevron" /></button>
+            <button className="pop-item" onClick={() => navigate('/host/cameras')}><Icon name="camera" /><span className="grow">AI and cameras</span><Icon name="chevron" /></button>
+            <button className="pop-item" onClick={() => navigate('/me')}><Icon name="user" /><span className="grow">View renter profile ({st.profile.name})</span><Icon name="chevron" /></button>
+            <button className="pop-item" onClick={() => navigate('/')}><Icon name="search" /><span className="grow">Switch to renting</span><Icon name="chevron" /></button>
             <button className="pop-item" onClick={() => setResetOpen(true)}><Icon name="refresh" /><span className="grow">Reset demo data</span><Icon name="chevron" /></button>
           </div>
         </section>
@@ -165,7 +165,7 @@ export default function Profile({ role }) {
           <Segmented value={p.pay} onChange={(v) => { actions.updateProfile({ pay: v }); toast(`${v} set as default`); }} label="Payment method"
             options={['bKash', 'Nagad', 'Card', 'Invoice']} />
           <h2 className="h2" style={{ marginTop: 18 }}>Switch demo renter</h2>
-          <p className="small muted">Test slot conflict prevention between two renters.</p>
+          <p className="small muted">Book as a second renter to see how double bookings are prevented.</p>
           <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
             {DEMO_RENTERS.map((r) => (
               <button key={r.id} className="chip" aria-pressed={p.id === r.id} onClick={() => { actions.switchRenter(r); toast(`Switched to ${r.name}`); }}>

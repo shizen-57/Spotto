@@ -25,7 +25,7 @@ export default function ListingWizard() {
   const st = useApp();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
-  const [d, setD] = useState({ type: null, name: '', area: AREAS[0][0], ll: null, capacity: '', desc: '', detail: '', amenities: ['CCTV'], per: 'month', rate: '', opens: 8, closes: 20, photos: [] });
+  const [d, setD] = useState({ type: null, name: '', area: AREAS[0][0], ll: null, address: '', landmark: '', capacity: '', desc: '', detail: '', amenities: ['CCTV'], per: 'month', rate: '', opens: 8, closes: 20, photos: [] });
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
   const request = REQUEST_TYPES.has(d.type);
   const peers = d.type ? st.spaces.filter((s) => s.type === d.type && s.per === d.per) : [];
@@ -34,7 +34,7 @@ export default function ListingWizard() {
   const valid = [
     !!d.type,
     d.name.trim().length >= 4 && Number(d.capacity) > 0 && d.desc.trim().length >= 20,
-    !!d.ll,
+    !!d.ll && d.address.trim().length >= 8,
     Number(d.rate) > 0 && (d.per === 'month' || d.closes > d.opens),
     true,
   ];
@@ -53,7 +53,7 @@ export default function ListingWizard() {
   };
 
   const preview = {
-    id: 999, type: d.type ?? 'Warehouse', name: d.name || 'Your space', area: d.area, ll: d.ll ?? AREAS[0][1], rate: Number(d.rate) || 0, per: d.per,
+    id: 999, type: d.type ?? 'Warehouse', name: d.name || 'Your space', area: d.area, address: d.address.trim(), landmark: d.landmark.trim(), ll: d.ll ?? AREAS[0][1], rate: Number(d.rate) || 0, per: d.per,
     capacity: Number(d.capacity) || 1, desc: d.desc, specs: [], amenities: d.amenities, host: 'you', rating: null, reviews: 0, status: 'live', photos: d.photos,
   };
 
@@ -175,7 +175,7 @@ export default function ListingWizard() {
               {step === 2 && (
                 <section className="stack">
                   <h2 className="h2">Where is it?</h2>
-                  <p className="muted">Pick an area, then tap the map on your entrance so renters can find it.</p>
+                  <p className="muted">Pick an area, type the full address, then tap the map on your entrance. Renters see the address, a Google Maps link and directions.</p>
                   <div className="row wrap" style={{ gap: 6 }}>
                     {AREAS.map(([name, ll]) => <button key={name} className="chip" aria-pressed={d.area === name} onClick={() => set({ area: name, ll })}>{name}</button>)}
                   </div>
@@ -184,6 +184,13 @@ export default function ListingWizard() {
                     {!d.ll && <div className="pick-hint">Tap the map to drop your pin</div>}
                   </div>
                   {d.ll && <p className="small muted">Pin at {d.ll[0].toFixed(5)}, {d.ll[1].toFixed(5)}</p>}
+                  <label className="fieldset"><span className="label">Street address</span>
+                    <input className="field" value={d.address} onChange={(e) => set({ address: e.target.value })} placeholder={`e.g. Plot 14, Road 7, ${d.area}, ${d.area.includes('Gazipur') ? 'Gazipur 1710' : 'Dhaka 1230'}`} maxLength={120} autoComplete="street-address" />
+                    <span className="field-hint">House or plot, road, area and postcode, as a driver would need it.</span>
+                  </label>
+                  <label className="fieldset"><span className="label">Landmark or gate (optional)</span>
+                    <input className="field" value={d.landmark} onChange={(e) => set({ landmark: e.target.value })} placeholder="e.g. Blue gate beside the pharmacy" maxLength={80} />
+                  </label>
                 </section>
               )}
 
@@ -197,7 +204,7 @@ export default function ListingWizard() {
                   ) : (
                   <div className="fieldset"><span className="label">How do renters book?</span>
                     <Segmented value={d.per} onChange={(per) => set({ per, rate: '' })} label="Term" options={[{ value: 'hour', label: 'By the hour', icon: 'clock' }, { value: 'month', label: 'Weekly / Monthly', icon: 'calendar' }]} />
-                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay 50% of 1h rate to hold for 30 min, then pay for time used on exit.' : 'Renters book weekly or monthly. They pay 50% up front, 50% at checkout, and get a 12-hour arrival window with QR check-in.'}</span>
+                    <span className="field-hint">{d.per === 'hour' ? 'Renters pay half of one hour’s rate to hold a spot for 30 min, then pay for the time used when they leave.' : 'Renters book weekly or monthly. They pay a 20% advance, settle the balance at checkout, and get a 12-hour arrival window with QR check-in.'}</span>
                   </div>
                   )}
                   <label className="fieldset rate-field"><span className="label">Rate · per {CATEGORIES[d.type].unit} · {d.per === 'hour' ? 'hour' : 'month'}</span>
@@ -225,9 +232,9 @@ export default function ListingWizard() {
                 <section className="stack">
                   <h2 className="h2">Ready to publish</h2>
                   <dl className="review">
-                    {[['Type', d.type], ['Name', d.name], ['Capacity', `${d.capacity} ${CATEGORIES[d.type].unit}`], ['Location', d.area], ['Rate', `${taka(Number(d.rate))} per ${CATEGORIES[d.type].unit} · ${d.per === 'hour' ? 'hour' : 'month'}`],
+                    {[['Type', d.type], ['Name', d.name], ['Capacity', `${d.capacity} ${CATEGORIES[d.type].unit}`], ['Location', d.address || d.area], ['Rate', `${taka(Number(d.rate))} per ${CATEGORIES[d.type].unit} · ${d.per === 'hour' ? 'hour' : 'month'}`],
                       ...(d.per === 'hour' ? [['Hours', `${String(d.opens).padStart(2, '0')}:00–${String(d.closes).padStart(2, '0')}:00 daily for 14 days`]] : []),
-                      ['Photos', `${d.photos.length} uploaded`], ['Booking', request ? 'On request: you reply with a price' : d.per === 'hour' ? '৳50 hold, pay per use on exit' : 'Weekly or monthly · 50% now, 50% at checkout'], ['Amenities', d.amenities.join(', ') || '—']].map(([k, v]) => (
+                      ['Photos', `${d.photos.length} uploaded`], ['Booking', request ? 'On request: you reply with a price' : d.per === 'hour' ? 'Half of one hour’s rate to hold, pay for time used on exit' : 'Weekly or monthly · 20% advance, balance at checkout'], ['Amenities', d.amenities.join(', ') || '—']].map(([k, v]) => (
                       <div className="kv" key={k}><dt>{k}</dt><dd>{v}</dd></div>
                     ))}
                   </dl>

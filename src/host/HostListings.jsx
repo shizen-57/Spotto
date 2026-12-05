@@ -43,7 +43,7 @@ export default function HostListings() {
       <div className="listing-grid">
         {mine.map((sp, i) => {
           const bookings = st.bookings.filter((b) => b.spaceId === sp.id && isLive(b));
-          const revenue = bookings.reduce((s, b) => s + b.subtotal, 0);
+          const revenue = bookings.reduce((s, b) => s + (b.subtotal ?? 0), 0);
           const use = weekUse(st, sp);
           const price = priceParts(sp);
           return (

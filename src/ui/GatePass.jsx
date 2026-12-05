@@ -1,8 +1,8 @@
-﻿import { HOLD_MINUTES, LONG_HOLD_HOURS } from '../lib/data.js';
-import { termDays, termUnitLabel } from '../lib/booking.js';
+﻿import { HOLD_MINUTES } from '../lib/data.js';
+import { lastDay, termUnitLabel } from '../lib/booking.js';
 import { normalizePlate, num, taka } from '../lib/format.js';
-import { unitOf } from '../lib/space.js';
-import { addDays, clockTime, dayName, hhmm, shortDate } from '../lib/time.js';
+import { addressOf, unitOf } from '../lib/space.js';
+import { clockTime, dayName, hhmm, shortDate } from '../lib/time.js';
 import { Plate, QR } from './bits.jsx';
 import { Logo } from './Icon.jsx';
 
@@ -27,15 +27,14 @@ function rows(b, space) {
   const unit = unitOf(space);
   const count = b.count ?? b.months ?? 1;
   const what = b.size ?? (unit === 'sq ft' ? `${num(b.qty)} sq ft` : `${b.qty} ${unit}${b.qty > 1 ? 's' : ''}`);
-  const arrive = b.arrivalFrom != null ? hhmm(b.arrivalFrom) : null;
+  const lease = (b.term ?? 'month') === 'month';
   const rowsOut = [
-    ['From', `${shortDate(b.start)}${arrive ? ` · ${arrive}` : ''}`],
-    ['Until', shortDate(addDays(b.start, termDays(b.term ?? 'month', count)))],
+    [lease ? 'Lease starts' : 'From', shortDate(b.start)],
+    [lease ? 'Lease ends' : 'To', shortDate(lastDay(b))],
     ['Reserved', what],
-    ['Term', termUnitLabel(b.term ?? 'month', count)],
+    ['Length', termUnitLabel(b.term ?? 'month', count)],
   ];
-  if (arrive && ['held', 'confirmed', 'active'].includes(b.status)) rowsOut.push(['Arrival window', `${LONG_HOLD_HOURS} h from ${arrive}`]);
-  if (b.advance) rowsOut.push(['First 20% paid', taka(b.advance)]);
+  if (b.advance) rowsOut.push(['20% advance paid', taka(b.advance)]);
   if (b.status === 'completed') rowsOut.push([b.finalPaid ? 'Final bill paid' : 'Final bill due', taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))]);
   return rowsOut;
 }
@@ -56,7 +55,7 @@ export function GatePass({ booking: b, space }) {
           <span className={`pass-stamp ${tone}`}>{stamp}</span>
         </div>
         <div>
-          <p className="pass-area">{space.area}</p>
+          <p className="pass-area">{addressOf(space)}</p>
           <h2 className="pass-title">{space.name}</h2>
         </div>
         <dl className="pass-grid">
