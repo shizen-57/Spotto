@@ -1,4 +1,4 @@
-import { HOLD_MINUTES, LONG_HOLD_HOURS } from '../lib/data.js';
+﻿import { HOLD_MINUTES, LONG_HOLD_HOURS } from '../lib/data.js';
 import { termDays, termUnitLabel } from '../lib/booking.js';
 import { normalizePlate, num, taka } from '../lib/format.js';
 import { unitOf } from '../lib/space.js';
@@ -35,8 +35,8 @@ function rows(b, space) {
     ['Term', termUnitLabel(b.term ?? 'month', count)],
   ];
   if (arrive && ['held', 'confirmed', 'active'].includes(b.status)) rowsOut.push(['Arrival window', `${LONG_HOLD_HOURS} h from ${arrive}`]);
-  if (b.advance) rowsOut.push(['First 50% paid', taka(b.advance)]);
-  if (b.status === 'completed') rowsOut.push([b.finalPaid ? 'Final 50% paid' : 'Final 50% due', taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))]);
+  if (b.advance) rowsOut.push(['First 20% paid', taka(b.advance)]);
+  if (b.status === 'completed') rowsOut.push([b.finalPaid ? 'Final bill paid' : 'Final bill due', taka(b.finalPaid ? (b.balanceDue ?? 0) : (b.finalDue ?? b.balanceDue ?? 0))]);
   return rowsOut;
 }
 
@@ -46,7 +46,7 @@ export function GatePass({ booking: b, space }) {
   const instruction = b.status === 'active'
     ? (b.kind === 'hourly' ? 'Show this when you exit' : 'Show this to check out')
     : b.status === 'completed'
-      ? (b.finalPaid || b.kind === 'hourly' ? 'Booking complete' : 'Pay the final 50% in Bookings')
+      ? (b.finalPaid || b.kind === 'hourly' ? 'Booking complete' : 'Pay the final bill in Bookings')
       : b.kind === 'hourly' ? 'Show this when you arrive' : 'Show this to check in';
   return (
     <div className="pass">
@@ -72,3 +72,5 @@ export function GatePass({ booking: b, space }) {
     </div>
   );
 }
+
+
