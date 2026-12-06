@@ -1,17 +1,35 @@
 # Spotto
 
-Spotto is a proposed space and logistics platform for facilities and renters in Bangladesh. The Round 1 prototype shows how idle space could become bookable and how a facility could coordinate a truck's arrival, gate verification, dock use, and departure.
+**Aethermind 2026 Round 1 · Track 2.5 — Industry and Enterprise Automation**
+
+Spotto is a proposed marketplace and operations platform for industrial and commercial space in Bangladesh. Facility owners can publish spare capacity and manage arrivals. Renters can find space, reserve a time or rental term, and open a booking pass. The demo uses parking, loading bays, truck yards, warehouses, cold storage, open storage, container storage and shop space to show how rental type changes the workflow.
+
+[Open the deployed Round 1 prototype](https://spotto-phase-1.vercel.app/)
 
 ## Run the Round 1 prototype
 
-Use Node.js 22.12 or later and install the locked dependencies from the repository root.
+Use Node.js 22.12 or later and npm. Run these commands from the repository root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-`npm run build` produces the static site in `dist/`. Use `npm run preview` to test that output locally. The Vercel configuration uses the Vite preset and serves `dist/`. Deploy a production URL with `npx vercel --prod` from a signed-in Vercel account, or have the GitHub repository owner connect the repo to a Vercel project. Verify the production link in a signed-out browser before submitting.
+Open the local URL printed by Vite, usually `http://localhost:5173`. The prototype opens with sample renter and host accounts.
+
+```sh
+npm run build
+npm run preview
+```
+
+The production build writes `dist/`. Vercel uses the Vite preset configured in `vercel.json` and serves that directory. To deploy, connect the repository to a Vercel project or run `npx vercel --prod` from a signed-in Vercel account. The site uses hash-based navigation for static hosting.
+
+## Try a booking and gate handoff
+
+1. In **Renting**, open **Explore** and choose **Tongi Garments Loading Dock**. Select an available arrival time and confirm the simulated advance.
+2. Open **Bookings**, select the reservation and view its QR pass and reference.
+3. Open the account menu, choose **Switch to hosting**, then go to **Reservations → Scan QR**. Paste the booking reference and select **Find**. Once its arrival window opens, the demo offers check-in. **Scan next arrival** can load a waiting sample booking.
+4. Open **AI & cameras → Vehicles seen** to see simulated plate reads alongside booking and gate status. Use **Account menu → Reset demo data** to restore the fixtures.
 
 ## Explore the prototype
 
@@ -29,18 +47,37 @@ The app has two workspaces that share one browser-local demo: **renting** (the h
 - **Hosting** has today’s arrivals board, earnings, listings with pause, repricing and opening hours, a five-step **List a space** form with a map pin, reservations including storage requests, and the QR gate scanner.
 - Press <kbd>Ctrl</kbd> <kbd>K</kbd> to search spaces, bookings and pages. **Profile menu → Reset demo data** restores the samples.
 
-## AI features in this prototype (mock)
+## Round 1 simulation boundaries
 
-These features are deliberately frontend-only mocks. They use sample data and browser state; no image, payment or booking data leaves the browser. They are labelled as mock in the interface.
+Round 1 focuses on the idea and an interactive, frontend-only prototype. Payments, bookings, capacity and gate activity use sample data and browser state. The host QR scanner resolves typed references or pending arrivals from the same browser demo. Gate operation is demonstrated on screen with simulated sensors, so the flow can be explored without physical camera or gate hardware.
 
-- **CCTV-linked idle-space radar.** Linked cameras report a bay as occupied or vacant. The assistant turns sustained idle capacity into a host notification with an estimated monthly upside, plus **Notify me** and **List space** actions.
-- **Demand forecast and price suggestion.** The Cameras page shows a seven-day demand chart and an 8% price suggestion for the selected listing. **Apply suggestion** updates the demo rate.
-- **AI listing writer.** The listing wizard drafts a description from the type, area, capacity, detail and amenities. The host edits it before publishing.
-- **Automatic number-plate reading (ANPR).** Gate cameras read every plate without anyone pressing a button. A booked vehicle is checked in when the entrance camera reads its plate and checked out and billed when the exit camera reads it. Reads under 70% confidence and vehicles with no booking are only logged. **AI & cameras → Vehicles seen** lists every car, motorbike and truck, filterable by type, inside now, no booking and needs review. Tapping a plate shows the vehicle, its booking and a recording from each camera that saw it; unclear reads can be confirmed by typing the plate. The five demo cameras (Tongi dock and Diabari parking) show simulated traffic. Webcam, HLS stream and image sources run real on-device Tesseract OCR on motion, which reads Latin characters only; Bengali plates need a plate-trained model on a server.
-- **Live meter in Reservations.** Opening an hourly booking shows the running meter (time parked, billed so far, advance, due if the vehicle leaves now, time to the next 30-minute step), the vehicle's type, make, colour and driver, the live bay or gate camera with the plate highlighted, and that vehicle's recordings at the listing.
-- **QR gate assistant.** The host scanner looks up a renter's reference, shows the booking, and offers the correct check-in or checkout action.
+- **Idle-space radar and demand** use sample occupancy and demand to show an owner notification, a rate suggestion and a listing action.
+- **Listing writer** previews a draft built from the form values. The owner can edit it before publishing.
+- **Gate activity** shows simulated plate reads, booking matches, check-in and checkout events, and reads flagged for review. The reservations page shows the corresponding demo meter and recordings.
+- **Live camera source controls** are disabled by `REAL_SOURCES = false` in `src/host/Cameras.jsx`. The repository includes deferred webcam, HLS and image-source paths with browser OCR. The Round 1 UI uses synthetic traffic.
 
-The rulebook implementation window opens on **11 December 2026 at noon**, so these remain simulations in the Round 1 prototype rather than live AI or backend integrations.
+## Tech stack, APIs and libraries
+
+| Area | Tools and services |
+| --- | --- |
+| Frontend and build | React, React DOM, JavaScript, CSS, Vite and Motion |
+| Maps | Leaflet and React Leaflet display OpenStreetMap tiles from `tile.openstreetmap.org` with contributor attribution. Directions and map actions open Google Maps links. Sample listing locations are approximate. |
+| Browser APIs | `localStorage` stores the demo state. `BroadcastChannel` syncs tabs on the same origin when supported. Locate uses browser geolocation with permission. Listing photo uploads are resized in the browser. |
+| Booking passes | `qrcode-generator` generates QR codes in the browser. The demo scanner looks up references in browser state. |
+| Typography | Fontsource Variable packages for Archivo, JetBrains Mono and Noto Sans Bengali |
+| Deferred dependencies | Tesseract.js for browser OCR and hls.js for HLS playback in the live-source paths. Round 1 gate activity uses the simulated path described above. |
+| Hosting | Vercel serves the static Vite build. |
+
+## AI tool disclosure
+
+| Tool | Use in Spotto |
+| --- | --- |
+| OpenAI ChatGPT and Codex | Product planning, AI-assisted frontend work, prototype testing, documentation and pitch development |
+| OpenAI image generation (ImageGen) | 3D category icons and illustrations used in the pitch materials |
+| Anthropic Claude | AI-assisted work on the current frontend rebuild |
+| Codebuff | AI-assisted repository changes, credited in Git commit messages |
+
+The pitch uses AI-generated illustrations assembled into slides and motion graphics. The in-app AI demonstrations use local mock logic and sample events. See [Photo credits](#photo-credits) for the openly licensed listing photographs.
 
 ## Track 2.5 and SDG Target 9.4
 
@@ -104,10 +141,17 @@ Listings without host uploads show openly licensed **Wikimedia Commons photos** 
 | Shop Space | `shop-space-2.webp` | Estormiz | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Uusikatu_8_Oulu_20210320_01.jpg) |
 | Shop Space | `shop-space-3.webp` | Oast House Archive | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Shuttered_Shop_on_George_Street_-_geograph.org.uk_-_1936070.jpg) |
 
-## Round 1 submission and disclosures
+## Round 1 submission
 
-The **5 December** submission requires the public-access deck, pitch video, GitHub repository, and deployed prototype. Check repository visibility, asset rights, and the required open-source license before submission. The organizer decides whether prior development history is eligible.
+The published Round 1 deadline was **5 December 2026**. A README covers the overview, stack, prototype instructions and AI, API and library disclosures. The rulebook calls for four publicly accessible links.
 
-- AI coding assistants helped write the code. Earlier rounds used OpenAI tools, including for the 3D category icons on the category tiles. The current interface was rebuilt with Claude. Listing photos are openly licensed Wikimedia Commons images, credited above, or photos a host uploads in the browser. The frontend uses React, Vite, Motion, Leaflet with react-leaflet, qrcode-generator and Fontsource fonts (Archivo, JetBrains Mono and Noto Sans Bengali).
-- Sample people, plates, facilities, demand, prices, and bookings illustrate the UI. They are not measured market or SDG results.
-- The current demo is a static React and Vite frontend with no backend. State lives in `localStorage` and syncs between tabs through `BroadcastChannel`. Maps load OpenStreetMap tiles through Leaflet, and the locate button uses browser geolocation when allowed. Check this against the Phase 1 integration boundary before submitting. Locations of the sample spaces are approximate. Earlier commits include OpenStreetMap tiles and browser geolocation experiments. The organizer decides whether that history is eligible.
+- Pitch deck or Lean Canvas as a PDF of up to seven pages or slides, shared through Google Drive with anyone holding the link able to view
+- Public or unlisted YouTube pitch video of up to three minutes
+- Public GitHub repository
+- Deployed frontend mockup or interactive prototype
+
+Verify access to each submitted link in a signed-out browser.
+
+The Round 1 FAQ allows AI-assisted coding and AI-generated visuals, animation and voiceovers. The rulebook also calls for clear labeling of fully AI-generated imagery or video and an open-source license for competition code. Sample people, plates, facilities, prices, demand and bookings illustrate the prototype. The SDG measures above describe proposed evaluation criteria.
+
+The organizer decides whether prior development history and retained live-source code meet the Round 1 source rules.
